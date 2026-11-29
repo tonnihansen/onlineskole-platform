@@ -415,8 +415,11 @@ async function teacherGate() {
       });
     await sb.rpc("request_teacher", { p_name: user.user_metadata?.name || user.email });
   }
-  shell(`<h2>Venter på godkendelse</h2><p>Din lærerkonto (${esc(user.email)}) er oprettet. En administrator skal godkende den, før du kan oprette spil.</p>
-    <div class="row"><button id="again">Tjek igen</button><button class="ghost" id="out">Log ud</button></div>`, () => { $("#again").onclick = teacherGate; });
+  const nm0 = (t?.name || user.user_metadata?.name || "").split(" ")[0];
+  shell(`${diceRow([1, 2, 3, 4, 5])}<h2>Velkommen${nm0 ? ", " + esc(nm0) : ""}! 🎲</h2>
+    <p>Din lærerkonto til Onlineskolens spil er oprettet (${esc(user.email)}).</p>
+    <p>Før du kan oprette spil, skal en administrator godkende dig. Sig til din kollega, at du har oprettet dig – så tager det kun et øjeblik.</p>
+    <div class="row"><button id="again">Jeg er godkendt – tjek igen</button><button class="ghost" id="out">Log ud</button></div>`, () => { $("#again").onclick = teacherGate; });
 }
 function shell(inner, bind) {
   app.innerHTML = `<div class="wrap hero"><div class="card" style="max-width:480px;width:100%;text-align:left">${inner}</div></div>`;
@@ -476,6 +479,23 @@ function teacherSetup() {
     </div>
     <div id="mine"></div><div id="admin"></div>
   </div>`;
+  const wKey = "yatzy_welcomed_" + ME.user.id;
+  if (!store.get(wKey)) {
+    const first = (ME.teacher.name || "").split(" ")[0];
+    const w = document.createElement("div");
+    w.className = "card"; w.style.marginBottom = "20px";
+    w.innerHTML = `<h2>Velkommen til Yatzy${first ? ", " + esc(first) : ""}! 🎲</h2>
+      <p style="margin-top:0">Du er klar til at spille med dine elever. Sådan gør du:</p>
+      <ol style="margin:0 0 12px;padding-left:22px;line-height:1.7">
+        <li><b>Opret et spil</b> herunder – vælg 5 eller 6 terninger.</li>
+        <li><b>Del linket eller koden</b> i Teams. Eleverne skriver bare deres fornavn.</li>
+        <li><b>Lav grupper</b>, når alle er inde: tilfældigt eller selv.</li>
+        <li><b>Start spillet</b> og følg alle grupper live. Du bestemmer, om navne og summer skal vises.</li>
+      </ol>
+      <button class="small" id="wOk">Forstået</button>`;
+    $(".wrap").insertBefore(w, $(".wrap .card"));
+    $("#wOk").onclick = () => { store.set(wKey, true); w.remove(); };
+  }
   $("#out").onclick = async () => { await sb.auth.signOut(); ME = null; loginView(); };
   sb.from("yatzy_sessions").select("code,dice,created_at").eq("teacher_id", ME.user.id).order("created_at", { ascending: false }).limit(6).then(({ data }) => {
     if (!data || !data.length || !$("#mine")) return;
