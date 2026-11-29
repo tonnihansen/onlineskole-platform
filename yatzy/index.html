@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yatzy – Onlineskolen</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;800;900&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+:root{--table:#14365a;--table2:#0e2843;--paper:#fffdf6;--ink:#1d2430;--muted:#5d6878;--accent:#e8463b;--gold:#f4b73f;--ok:#2f9e6b;--line:#e4dccb}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;font:17px/1.5 Nunito,system-ui,sans-serif;color:var(--ink);background:radial-gradient(circle at 30% 0%,#1d4b7a,var(--table) 45%,var(--table2));min-height:100vh}
+h1,h2,h3{margin:0 0 .4em;line-height:1.1}
+h1{font-size:clamp(32px,5vw,48px);font-weight:900;color:#fff}
+h2{font-size:26px;font-weight:900}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(16px,3vw,36px)}
+.card{background:var(--paper);border-radius:18px;padding:22px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.muted{color:var(--muted)}
+.white{color:#fff}
+button,.btn{font:inherit;font-weight:800;border:0;border-radius:12px;padding:12px 20px;min-height:46px;cursor:pointer;background:var(--accent);color:#fff;transition:transform .08s}
+button:active{transform:scale(.97)}
+button.ghost{background:#eef1f5;color:var(--ink)}
+button.small{padding:6px 12px;min-height:36px;font-size:14px}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+input,select{font:inherit;font-size:17px;padding:11px 12px;border:2px solid var(--line);border-radius:10px;width:100%;background:#fff;color:var(--ink)}
+label{font-weight:800;display:block;margin:12px 0 4px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px}
+.hero{display:grid;place-items:center;min-height:80vh;text-align:center}
+.choice{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-top:24px}
+.choice button{font-size:22px;padding:22px 36px}
+.seg{display:flex;gap:8px}.seg button{flex:1}.seg button.on{background:var(--table);color:#fff}.seg button:not(.on){background:#eef1f5;color:var(--ink)}
+/* dice */
+.dice{display:flex;gap:clamp(8px,1.6vw,16px);justify-content:center;flex-wrap:wrap;padding:10px 0}
+.die{display:inline-block;flex:none;width:var(--s,72px);height:var(--s,72px);min-height:0;padding:0;background:#fff;border-radius:18%;box-shadow:inset 0 -5px 0 #d9dde4,0 6px 14px rgba(0,0,0,.3);border:0;cursor:default;position:relative;color:#1d2430}
+.die svg{width:100%;height:100%;display:block;fill:currentColor}
+.die.clickable{cursor:pointer}
+.die.held{background:#ffe9a8;box-shadow:inset 0 -5px 0 #e6c25c,0 0 0 4px var(--gold),0 6px 14px rgba(0,0,0,.3);transform:translateY(-6px)}
+.die.held::after{content:"Holdt";position:absolute;bottom:-26px;left:50%;transform:translateX(-50%);font-size:12px;font-weight:800;color:var(--gold)}
+.die.blank{background:rgba(255,255,255,.15);box-shadow:none}
+.die.roll{animation:shake .45s}
+@keyframes shake{0%{transform:rotate(0)}25%{transform:rotate(-14deg) translateY(-8px)}50%{transform:rotate(12deg)}75%{transform:rotate(-6deg) translateY(-3px)}100%{transform:rotate(0)}}
+@media(prefers-reduced-motion:reduce){.die.roll{animation:none}}
+.mini .die{--s:30px;border-radius:6px;box-shadow:inset 0 -2px 0 #d9dde4}
+.mini .die.held{transform:none;box-shadow:0 0 0 2px var(--gold)}
+.mini .die.held::after{display:none}
+.mini .die.blank{background:#e6ebf1;box-shadow:none}
+.mini .dice{justify-content:flex-start;gap:5px;padding:4px 0}
+/* table area */
+.board{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:860px){.board{grid-template-columns:1fr}}
+.felt{background:rgba(0,0,0,.18);border-radius:22px;padding:22px;text-align:center;color:#fff}
+.turn{font-size:24px;font-weight:900;margin-bottom:6px}
+.turn.me{color:var(--gold)}
+.rolls{display:flex;gap:6px;justify-content:center;margin:8px 0 16px}
+.rolls span{width:14px;height:14px;border-radius:50%;background:rgba(255,255,255,.25)}
+.rolls span.used{background:var(--gold)}
+.bigbtn{font-size:22px;padding:16px 44px;margin-top:22px}
+/* scorepad */
+.pad{overflow-x:auto}
+table.sc{border-collapse:collapse;width:100%;font-size:15px}
+.sc th,.sc td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:right;white-space:nowrap}
+.sc th:first-child,.sc td:first-child{text-align:left;position:sticky;left:0;background:var(--paper)}
+.sc thead th{font-weight:900;border-bottom:2px solid var(--ink)}
+.sc tr.sum td{font-weight:900;background:#f5efe0}
+.sc tr.sum td:first-child{background:#f5efe0}
+.sc tr.total td{font-weight:900;font-size:18px;border-top:2px solid var(--ink);background:#fbe7c0}
+.sc tr.total td:first-child{background:#fbe7c0}
+.sc .cur{background:#fff4d6}
+.sc td.pick{cursor:pointer;color:var(--ok);font-weight:800;background:#e9f7ef;outline:1px dashed var(--ok)}
+.sc td.pick:hover{background:#cdeedc}
+.sc td.zero{color:var(--accent)}
+.sc .cross{color:#b8b0a0}
+/* teacher */
+.groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:18px}
+.g h3{display:flex;justify-content:space-between;align-items:center;font-size:20px}
+.tag{font-size:13px;font-weight:800;padding:3px 10px;border-radius:99px;background:#eef1f5;color:var(--muted)}
+.tag.play{background:#e3f4ea;color:var(--ok)}.tag.done{background:#fbe7c0;color:#8a5a00}
+.plist{list-style:none;padding:0;margin:8px 0}
+.plist li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-bottom:1px dashed var(--line)}
+.plist li.now{font-weight:900}
+.plist select{width:auto;padding:3px 6px;font-size:14px}
+.codebox{display:flex;gap:24px;align-items:center;flex-wrap:wrap}
+.code{font-size:56px;font-weight:900;letter-spacing:.12em;color:var(--table)}
+#qr{background:#fff;padding:8px;border-radius:10px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 20px;border-radius:12px;font-weight:700;z-index:50;display:none}
+.modal{position:fixed;inset:0;background:rgba(10,20,35,.6);display:none;place-items:center;z-index:40;padding:16px}
+.modal.open{display:grid}
+.modal .card{max-width:min(900px,100%);max-height:90vh;overflow:auto;width:100%}
+.err{color:var(--accent);font-weight:800}
+#conn{position:fixed;top:0;left:0;right:0;z-index:70;background:var(--gold);color:var(--ink);text-align:center;font-weight:800;padding:10px;display:none}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle;background:var(--ok)}
+.dot.off{background:#c9c2b4}
+.cat{border-bottom:2px dotted #b9ae98;cursor:help}
+#tip{position:fixed;z-index:60;background:#1d2430;color:#fff;padding:12px 14px;border-radius:12px;width:260px;font-size:15px;line-height:1.4;box-shadow:0 10px 30px rgba(0,0,0,.35);display:none;pointer-events:none}
+#tip .tipdice{justify-content:flex-start;gap:5px;padding:8px 0}
+#tip .die{--s:30px;border-radius:6px;box-shadow:none}
+#tip .off .die{opacity:.3}
+.podium li{font-size:20px;font-weight:800;margin:4px 0}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="toast" id="toast"></div>
+<div id="conn" role="status">Forbindelsen er væk – prøver igen… Du mister ikke dit spil.</div>
+<div id="tip" role="tooltip"></div>
+<div class="modal" id="modal"><div class="card" id="modalBody"></div></div>
+
+<script>
+{
+const SB_URL = "https://vumooghgnvzdkgulodki.supabase.co";
+const SB_KEY = "sb_publishable_4Fbp1Yc9PT2-nJnliEvb8A_LE_m4XmP";
+const sb = window.supabase.createClient(SB_URL, SB_KEY);
+
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const app = $("#app");
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const toast = (msg, ms = 2600) => { const t = $("#toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = "none", ms); };
+const store = {
+  get(k){ try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+const openModal = html => { $("#modalBody").innerHTML = html; $("#modal").classList.add("open"); };
+const closeModal = () => $("#modal").classList.remove("open");
+$("#modal").addEventListener("click", e => { if (e.target.id === "modal" || e.target.dataset.close !== undefined) closeModal(); });
+
+/* ---------- dice ---------- */
+const PIPXY = [[26,26],[50,26],[74,26],[26,50],[50,50],[74,50],[26,74],[50,74],[74,74]];
+const PIPS = {1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+function dieHTML(v, i, opts = {}) {
+  const cls = ["die"]; if (!v) cls.push("blank"); if (opts.held) cls.push("held"); if (opts.click) cls.push("clickable"); if (opts.roll) cls.push("roll");
+  const pips = v ? PIPS[v].map(k => `<circle cx="${PIPXY[k][0]}" cy="${PIPXY[k][1]}" r="9"/>`).join("") : "";
+  const svg = `<svg viewBox="0 0 100 100" aria-hidden="true">${pips}</svg>`;
+  const label = v ? "Terning " + v + (opts.held ? ", holdt" : "") : "Tom terning";
+  return opts.click
+    ? `<button class="${cls.join(" ")}" data-die="${i}" aria-pressed="${opts.held ? "true" : "false"}" aria-label="${label}">${svg}</button>`
+    : `<span class="${cls.join(" ")}" role="img" aria-label="${label}">${svg}</span>`;
+}
+
+/* ---------- rules ---------- */
+const cnt = d => { const c = [0,0,0,0,0,0,0]; d.forEach(v => c[v]++); return c; };
+const desc = [6,5,4,3,2,1];
+const sum = d => d.reduce((a, b) => a + b, 0);
+const pairs = c => desc.filter(v => c[v] >= 2);
+const kind = n => c => { const v = desc.find(v => c[v] >= n); return v ? v * n : 0; };
+const combo = (a, b) => c => { let best = 0; for (const x of desc) if (c[x] >= a) for (const y of desc) if (y !== x && c[y] >= b) best = Math.max(best, a*x + b*y); return best; };
+const straight = (from, to, pts) => c => { for (let v = from; v <= to; v++) if (c[v] < 1) return 0; return pts; };
+const upper = n => ({ id: "u" + n, label: ["", "1'ere", "2'ere", "3'ere", "4'ere", "5'ere", "6'ere"][n], up: true, f: c => c[n] * n });
+
+const CATS = {
+  5: [upper(1),upper(2),upper(3),upper(4),upper(5),upper(6),
+    {id:"p1",label:"Et par",f:c=>{const p=pairs(c);return p[0]?p[0]*2:0}},
+    {id:"p2",label:"To par",f:c=>{const p=pairs(c);return p.length>=2?2*(p[0]+p[1]):0}},
+    {id:"k3",label:"Tre ens",f:kind(3)},
+    {id:"k4",label:"Fire ens",f:kind(4)},
+    {id:"ls",label:"Lille straight",f:straight(1,5,15)},
+    {id:"ss",label:"Stor straight",f:straight(2,6,20)},
+    {id:"hus",label:"Fuldt hus",f:combo(3,2)},
+    {id:"ch",label:"Chance",f:(c,d)=>sum(d)},
+    {id:"yz",label:"Yatzy",f:c=>desc.some(v=>c[v]===5)?50:0}],
+  6: [upper(1),upper(2),upper(3),upper(4),upper(5),upper(6),
+    {id:"p1",label:"Et par",f:c=>{const p=pairs(c);return p[0]?p[0]*2:0}},
+    {id:"p2",label:"To par",f:c=>{const p=pairs(c);return p.length>=2?2*(p[0]+p[1]):0}},
+    {id:"p3",label:"Tre par",f:c=>{const p=pairs(c);return p.length>=3?2*(p[0]+p[1]+p[2]):0}},
+    {id:"k3",label:"Tre ens",f:kind(3)},
+    {id:"k4",label:"Fire ens",f:kind(4)},
+    {id:"k5",label:"Fem ens",f:kind(5)},
+    {id:"ls",label:"Lille straight",f:straight(1,5,15)},
+    {id:"ss",label:"Stor straight",f:straight(2,6,20)},
+    {id:"fs",label:"Fuld straight",f:straight(1,6,21)},
+    {id:"hus",label:"Hus (3+2)",f:combo(3,2)},
+    {id:"vil",label:"Villa (3+3)",f:combo(3,3)},
+    {id:"tar",label:"Tårn (4+2)",f:combo(4,2)},
+    {id:"ch",label:"Chance",f:(c,d)=>sum(d)},
+    {id:"yz",label:"Maxi Yatzy",f:c=>desc.some(v=>c[v]===6)?100:0}]
+};
+const BONUS = { 5: { need: 63, pts: 50 }, 6: { need: 84, pts: 50 } };
+const scoreFor = (cat, dice) => cat.f(cnt(dice), dice);
+
+/* ---------- examples shown on hover: d5/d6 = dice, k = how many of the first dice count ---------- */
+const EX = {
+  u1: { d: [1,1,1,4,6,2], k: 3, t: "Kun 1'erne tæller: 1+1+1 = 3" },
+  u2: { d: [2,2,5,3,6,1], k: 2, t: "Kun 2'erne tæller: 2+2 = 4" },
+  u3: { d: [3,3,3,1,5,6], k: 3, t: "Kun 3'erne tæller: 3+3+3 = 9" },
+  u4: { d: [4,4,4,2,6,1], k: 3, t: "Kun 4'erne tæller: 4+4+4 = 12" },
+  u5: { d: [5,5,5,1,3,2], k: 3, t: "Kun 5'erne tæller: 5+5+5 = 15" },
+  u6: { d: [6,6,6,2,4,1], k: 3, t: "Kun 6'erne tæller: 6+6+6 = 18" },
+  p1: { d: [5,5,2,3,6,1], k: 2, t: "To ens: 5+5 = 10. Har du flere par, vælger du det højeste." },
+  p2: { d: [6,6,4,4,1,2], k: 4, t: "To forskellige par: 6+6+4+4 = 20" },
+  p3: { d: [5,5,3,3,1,1], k: 6, t: "Tre forskellige par: 5+5+3+3+1+1 = 18" },
+  k3: { d: [2,2,2,5,6,1], k: 3, t: "Tre ens: 2+2+2 = 6" },
+  k4: { d: [6,6,6,6,1,3], k: 4, t: "Fire ens: 6+6+6+6 = 24" },
+  k5: { d: [3,3,3,3,3,1], k: 5, t: "Fem ens: 3+3+3+3+3 = 15" },
+  ls: { d: [1,2,3,4,5,5], k: 5, t: "1-2-3-4-5 i træk giver altid 15 point" },
+  ss: { d: [2,3,4,5,6,2], k: 5, t: "2-3-4-5-6 i træk giver altid 20 point" },
+  fs: { d: [1,2,3,4,5,6], k: 6, t: "1-2-3-4-5-6 i træk giver altid 21 point" },
+  hus: { d: [3,3,3,5,5,1], k: 5, t: "Tre ens + to ens. Læg dem sammen: 3+3+3+5+5 = 19" },
+  vil: { d: [4,4,4,2,2,2], k: 6, t: "To gange tre ens: 4+4+4+2+2+2 = 18" },
+  tar: { d: [5,5,5,5,1,1], k: 6, t: "Fire ens + to ens: 5+5+5+5+1+1 = 22" },
+  ch: { d: [1,3,4,5,6,2], k: 6, t: "Alle terninger lægges sammen. Bruges når intet andet passer." },
+  yz: { d: [4,4,4,4,4,4], k: 6, t: "" }
+};
+function exampleHTML(catId, n) {
+  const ex = EX[catId]; if (!ex) return "";
+  const d = ex.d.slice(0, n), k = Math.min(ex.k, n);
+  let t = ex.t;
+  if (catId === "ch") t = `Alle terninger lægges sammen: ${d.join("+")} = ${sum(d)}. Bruges når intet andet passer.`;
+  if (catId === "yz") t = n === 5 ? "Fem ens giver altid 50 point" : "Seks ens giver altid 100 point";
+  const cat = CATS[n].find(c => c.id === catId);
+  return `<b>${esc(cat.label)}</b><div class="dice tipdice">${d.map((v, i) => `<span class="${i < k ? "" : "off"}">${dieHTML(v, i)}</span>`).join("")}</div>${esc(t)}${k < n ? `<div style="opacity:.7;font-size:13px">Grå terninger tæller ikke med.</div>` : ""}`;
+}
+function totals(sheet, n) {
+  sheet = sheet || {};
+  const cats = CATS[n];
+  const up = cats.filter(c => c.up).reduce((a, c) => a + (sheet[c.id] || 0), 0);
+  const bonus = up >= BONUS[n].need ? BONUS[n].pts : 0;
+  const low = cats.filter(c => !c.up).reduce((a, c) => a + (sheet[c.id] || 0), 0);
+  return { up, bonus, low, total: up + bonus + low };
+}
+const sheetFull = (sheet, n) => CATS[n].every(c => sheet && sheet[c.id] !== undefined);
+
+/* ---------- names: real or hidden ---------- */
+const ALIAS = ["Ræven", "Uglen", "Bjørnen", "Lossen", "Odderen", "Falken", "Hjorten", "Grævlingen", "Sælen", "Ulven", "Egernet", "Pindsvinet"];
+// opts.teacher → always real name; student sees real names only when the teacher reveals them (own name always)
+function nm(id, list, names, opts = {}) {
+  const real = names[id] ?? "?";
+  if (opts.teacher) return real;
+  if (id === opts.myId) return real + " (dig)";
+  if (S.session?.show_names) return real;
+  const i = list.indexOf(id);
+  return ALIAS[(i < 0 ? 0 : i) % ALIAS.length];
+}
+// "last action" is stored as {who, text} so it can be shown with hidden names
+function lastHTML(st, opts) {
+  if (!st.last) return "";
+  if (typeof st.last === "string") return esc(st.last);
+  return esc((st.last.who ? nm(st.last.who, st.seats || st.order, st.names, opts) + " " : "") + st.last.text);
+}
+
+/* ---------- data layer ---------- */
+let S = { session: null, players: [], games: {}, channel: null, role: null, me: null, onChange: () => {} };
+
+async function loadSession(code) {
+  const { data: s } = await sb.from("yatzy_sessions").select("*").eq("code", code.toUpperCase()).maybeSingle();
+  if (!s) return false;
+  S.session = s;
+  const [{ data: ps }, { data: gs }] = await Promise.all([
+    sb.from("yatzy_players").select("*").eq("session_id", s.id).order("created_at"),
+    sb.from("yatzy_games").select("*").eq("session_id", s.id)
+  ]);
+  S.players = ps || [];
+  S.games = {}; (gs || []).forEach(g => S.games[g.group_no] = g);
+  subscribe();
+  return true;
+}
+let online = {}, presenceKnown = false, wasDown = false;
+function subscribe() {
+  if (S.channel) sb.removeChannel(S.channel);
+  const id = S.session.id;
+  const key = S.role === "student" && S.me ? S.me : "teacher-" + Math.random().toString(36).slice(2, 8);
+  S.channel = sb.channel("yatzy-" + id, { config: { presence: { key } } })
+    .on("postgres_changes", { event: "*", schema: "public", table: "yatzy_games", filter: "session_id=eq." + id }, p => {
+      const g = p.new; if (!g || !g.group_no) return;
+      const old = S.games[g.group_no];
+      if (!old || g.version > old.version) { S.games[g.group_no] = g; S.onChange("game", g, old); }
+    })
+    .on("postgres_changes", { event: "*", schema: "public", table: "yatzy_players", filter: "session_id=eq." + id }, p => {
+      if (p.eventType === "DELETE") S.players = S.players.filter(x => x.id !== p.old.id);
+      else { const i = S.players.findIndex(x => x.id === p.new.id); if (i >= 0) S.players[i] = p.new; else S.players.push(p.new); }
+      S.onChange("players");
+    })
+    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "yatzy_sessions", filter: "id=eq." + id }, p => { S.session = p.new; S.onChange("session"); });
+  if (S.channel.on) S.channel.on("presence", { event: "sync" }, () => {
+    try { online = {}; Object.keys(S.channel.presenceState()).forEach(k => online[k] = true); presenceKnown = true; S.onChange("presence"); } catch {}
+  });
+  S.channel.subscribe(async st => {
+    if (st === "SUBSCRIBED") {
+      setConn(true);
+      if (S.role === "student" && S.me && S.channel.track) { try { await S.channel.track({ at: Date.now() }); } catch {} }
+      if (wasDown) { wasDown = false; refetchAll(); }
+    } else if (st === "CHANNEL_ERROR" || st === "TIMED_OUT" || st === "CLOSED") { wasDown = true; setConn(false); }
+  });
+}
+// Re-read everything (after a dropped connection, waking a laptop, etc.)
+async function refetchAll() {
+  if (!S.session) return;
+  const id = S.session.id;
+  const [{ data: s }, { data: ps }, { data: gs }] = await Promise.all([
+    sb.from("yatzy_sessions").select("*").eq("id", id).maybeSingle(),
+    sb.from("yatzy_players").select("*").eq("session_id", id).order("created_at"),
+    sb.from("yatzy_games").select("*").eq("session_id", id)
+  ]);
+  if (s) S.session = s;
+  if (ps) S.players = ps;
+  (gs || []).forEach(g => { const o = S.games[g.group_no]; if (!o || g.version >= o.version) S.games[g.group_no] = g; });
+  S.onChange("refetch");
+}
+function setConn(ok) {
+  const b = $("#conn"); if (!b) return;
+  b.style.display = ok ? "none" : "block";
+}
+addEventListener("online", () => { setConn(true); refetchAll(); });
+addEventListener("offline", () => setConn(false));
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refetchAll(); });
+// Safety net: re-fetch every 8 s in case a realtime message drops
+setInterval(async () => {
+  if (!S.session) return;
+  const { data: gs } = await sb.from("yatzy_games").select("*").eq("session_id", S.session.id);
+  let changed = false;
+  (gs || []).forEach(g => { const o = S.games[g.group_no]; if (!o || g.version > o.version) { S.games[g.group_no] = g; changed = true; } });
+  if (changed) S.onChange("game");
+}, 8000);
+
+async function writeGame(groupNo, mutate) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const g = S.games[groupNo];
+    const st = structuredClone(g.state);
+    if (mutate(st) === false) return false;
+    const { data, error } = await sb.from("yatzy_games")
+      .update({ state: st, version: g.version + 1, updated_at: new Date().toISOString() })
+      .eq("id", g.id).eq("version", g.version).select();
+    if (data && data.length) { S.games[groupNo] = data[0]; S.onChange("game", data[0], g); return true; }
+    if (error) { toast("Kunne ikke gemme: " + error.message); return false; }
+    const { data: fresh } = await sb.from("yatzy_games").select("*").eq("id", g.id).single();
+    if (fresh) S.games[groupNo] = fresh;
+  }
+  toast("Nogen andre nåede først – prøv igen"); S.onChange("game"); return false;
+}
+
+function startState(groupNo) {
+  const ps = S.players.filter(p => p.group_no === groupNo);
+  const names = {}; ps.forEach(p => names[p.id] = p.name);
+  return { status: "playing", order: ps.map(p => p.id), seats: ps.map(p => p.id), names, turn: 0, rolls: 0,
+    dice: Array(S.session.dice).fill(0), held: Array(S.session.dice).fill(false),
+    scores: {}, errors: {}, last: null, rollId: 0 };
+}
+
+/* ---------- scorepad ---------- */
+function padHTML(st, n, opts = {}) {
+  const order = st.order || [];
+  const cur = order[st.turn];
+  const canPick = opts.myId && cur === opts.myId && st.rolls > 0 && st.status === "playing";
+  const head = order.map(id => `<th class="${id === cur && st.status === "playing" ? "cur" : ""}">${esc(nm(id, st.seats || order, st.names, opts))}</th>`).join("");
+  const cell = (id, cat) => {
+    const v = st.scores[id]?.[cat.id];
+    const curCls = id === cur && st.status === "playing" ? "cur" : "";
+    if (v !== undefined) return `<td class="${curCls} ${v === 0 ? "zero" : ""}">${v === 0 ? "<span class='cross'>–</span>" : v}</td>`;
+    if (canPick && id === opts.myId) {
+      const pts = scoreFor(cat, st.dice);
+      return `<td class="pick" data-cat="${cat.id}" tabindex="0" title="Skriv her">${opts.selfScore ? "?" : pts}</td>`;
+    }
+    return `<td class="${curCls}"></td>`;
+  };
+  const rows = (filter) => CATS[n].filter(filter).map(c => `<tr><td><span class="cat" tabindex="0" data-tip="${c.id}">${c.label}</span></td>${order.map(id => cell(id, c)).join("")}</tr>`).join("");
+  const tot = order.map(id => totals(st.scores[id], n));
+  const hide = opts.hideTotals;
+  const sumRow = (label, key, cls) => hide ? "" : `<tr class="${cls}"><td>${label}</td>${tot.map(t => `<td>${t[key]}</td>`).join("")}</tr>`;
+  return `<div class="pad"><table class="sc"><thead><tr><th>Kategori</th>${head}</tr></thead><tbody>
+    ${rows(c => c.up)}
+    ${sumRow("Sum", "up", "sum")}
+    ${sumRow(`Bonus (${BONUS[n].need}+)`, "bonus", "sum")}
+    ${rows(c => !c.up)}
+    ${sumRow("Total", "total", "total")}
+  </tbody></table></div>
+  ${hide ? `<p class="muted" style="font-size:14px;margin:10px 0 0">Summen vises først, når spillet er slut. Regn selv efter, hvem der fører!</p>` : ""}`;
+}
+function ranking(st, n, opts = { teacher: true }) {
+  return (st.order || []).map(id => ({ id, name: nm(id, st.seats || st.order, st.names, opts), total: totals(st.scores[id], n).total })).sort((a, b) => b.total - a.total);
+}
+
+/* ================= HOME ================= */
+function home() {
+  S.onChange = () => {};
+  const params = new URLSearchParams(location.search);
+  if (params.has("laerer")) return teacherGate();
+  return studentJoin(params.get("kode") || "");
+  app.innerHTML = `<div class="wrap hero"><div>
+    ${diceRow([5, 3, 6, 1, 4])}
+    <h1>Yatzy</h1>
+    <p class="white" style="font-size:20px;opacity:.85">Spil i små grupper. Læreren følger med i alle borde.</p>
+    <div class="choice"><button id="bS">Jeg er elev</button><button id="bT" class="ghost">Jeg er lærer</button></div>
+  </div></div>`;
+  $("#bS").onclick = () => studentJoin("");
+  $("#bT").onclick = teacherSetup;
+}
+const diceRow = vals => `<div class="dice" style="margin-bottom:18px">${vals.map((v, i) => dieHTML(v, i)).join("")}</div>`;
+
+/* ================= TEACHER ================= */
+let ME = null; // { user, teacher }
+async function teacherGate() {
+  S.onChange = () => {};
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return loginView();
+  const user = session.user;
+  const { data: t } = await sb.from("teachers").select("*").eq("user_id", user.id).maybeSingle();
+  if (t && t.active) { ME = { user, teacher: t }; return teacherSetup(); }
+  if (!t) {
+    const { data: hasAdmin } = await sb.rpc("admin_exists");
+    if (!hasAdmin) return shell(`<h2>Velkommen!</h2><p>Du er den første lærer. Du bliver administrator og kan godkende dine kolleger.</p>
+      <label for="tn">Dit navn</label><input id="tn" value="${esc(user.user_metadata?.name || "")}">
+      <div class="row" style="margin-top:16px"><button id="boot">Bliv administrator</button><button class="ghost" id="out">Log ud</button></div>`, () => {
+        $("#boot").onclick = async () => { const { error } = await sb.rpc("bootstrap_admin", { p_name: $("#tn").value.trim() || user.email }); if (error) return toast(error.message); teacherGate(); };
+      });
+    await sb.rpc("request_teacher", { p_name: user.user_metadata?.name || user.email });
+  }
+  shell(`<h2>Venter på godkendelse</h2><p>Din lærerkonto (${esc(user.email)}) er oprettet. En administrator skal godkende den, før du kan oprette spil.</p>
+    <div class="row"><button id="again">Tjek igen</button><button class="ghost" id="out">Log ud</button></div>`, () => { $("#again").onclick = teacherGate; });
+}
+function shell(inner, bind) {
+  app.innerHTML = `<div class="wrap hero"><div class="card" style="max-width:480px;width:100%;text-align:left">${inner}</div></div>`;
+  if ($("#out")) $("#out").onclick = async () => { await sb.auth.signOut(); loginView(); };
+  bind && bind();
+}
+function loginView(mode = "in") {
+  const up = mode === "up";
+  shell(`<h2>${up ? "Opret lærerkonto" : "Lærer-login"}</h2>
+    ${up ? `<label for="ln">Dit navn</label><input id="ln" autocomplete="name">` : ""}
+    <label for="le">E-mail</label><input id="le" type="email" autocomplete="username">
+    <label for="lp">Adgangskode</label><input id="lp" type="password" autocomplete="${up ? "new-password" : "current-password"}">
+    <p id="lerr" class="err" aria-live="polite"></p>
+    <button id="go" style="width:100%">${up ? "Opret konto" : "Log ind"}</button>
+    <p style="margin-bottom:0"><a href="#" id="sw">${up ? "Har du en konto? Log ind" : "Ny lærer? Opret konto"}</a> · <a href="${location.pathname}" class="muted">Til elevsiden</a></p>`, () => {
+    $("#sw").onclick = e => { e.preventDefault(); loginView(up ? "in" : "up"); };
+    const go = async () => {
+      const email = $("#le").value.trim(), password = $("#lp").value;
+      if (!email || !password) return $("#lerr").textContent = "Udfyld e-mail og adgangskode";
+      $("#go").disabled = true; $("#lerr").textContent = "";
+      const res = up
+        ? await sb.auth.signUp({ email, password, options: { data: { name: $("#ln").value.trim() }, emailRedirectTo: location.origin + location.pathname + "?laerer" } })
+        : await sb.auth.signInWithPassword({ email, password });
+      $("#go").disabled = false;
+      if (res.error) {
+        const m = res.error.message;
+        return $("#lerr").textContent = /Invalid login/i.test(m) ? "Forkert e-mail eller adgangskode" : /not confirmed/i.test(m) ? "Bekræft din e-mail først (tjek din indbakke)" : /at least/i.test(m) ? "Adgangskoden skal være mindst 6 tegn" : m;
+      }
+      if (up && !res.data.session) return shell(`<h2>Tjek din e-mail</h2><p>Vi har sendt et link til ${esc(email)}. Klik på det for at bekræfte din konto, og log så ind.</p><button id="back2">Til login</button>`, () => $("#back2").onclick = () => loginView());
+      teacherGate();
+    };
+    $("#go").onclick = go; $("#lp").onkeydown = e => { if (e.key === "Enter") go(); };
+  });
+}
+async function adminPanel() {
+  if (!ME?.teacher?.is_admin) return "";
+  const { data } = await sb.rpc("list_pending_teachers");
+  if (!data || !data.length) return "";
+  return `<div class="card" style="margin-top:20px"><h2>Lærere der venter på godkendelse</h2><ul class="plist">${data.map(t => `<li><span>${esc(t.name)} <span class="muted">${esc(t.email)}</span></span><button class="small" data-approve="${t.user_id}">Godkend</button></li>`).join("")}</ul></div>`;
+}
+
+function teacherSetup() {
+  if (!ME) return teacherGate();
+  let dice = 5, size = 5, self = false;
+  const seg = (id, on) => { $(id).onclick = e => { if (!e.target.dataset.v) return; on(e.target.dataset.v); [...$(id).children].forEach(b => b.classList.toggle("on", b === e.target)); }; };
+  app.innerHTML = `<div class="wrap" style="max-width:640px">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px"><h1 style="margin:0">Nyt Yatzy-spil</h1><span class="row"><span class="white" style="opacity:.8">${esc(ME.teacher.name || ME.user.email)}</span><button class="ghost small" id="out">Log ud</button></span></div>
+    <div class="card">
+      <label>Antal terninger</label>
+      <div class="seg" id="dSeg"><button data-v="5" class="on">5 terninger (Yatzy)</button><button data-v="6">6 terninger (Maxi)</button></div>
+      <label>Hvor mange i hver gruppe?</label>
+      <div class="seg" id="zSeg"><button data-v="4">Ca. 4</button><button data-v="5" class="on">Ca. 5</button><button data-v="6">Ca. 6</button></div>
+      <p class="muted" style="font-size:15px">Spillet deler selv eleverne i grupper ud fra, hvor mange der er logget ind.</p>
+      <label>Hvem regner point ud?</label>
+      <div class="seg" id="sSeg"><button data-v="0" class="on">Spillet viser point</button><button data-v="1">Eleverne regner selv</button></div>
+      <p class="muted" style="font-size:15px">"Eleverne regner selv": eleven skriver selv pointtallet, og du kan se, hvor mange forsøg der skulle til.</p>
+      <div class="row" style="margin-top:18px"><button id="create">Opret spil</button><button class="ghost" id="back">Tilbage</button></div>
+    </div>
+    <div id="mine"></div><div id="admin"></div>
+  </div>`;
+  $("#out").onclick = async () => { await sb.auth.signOut(); ME = null; loginView(); };
+  sb.from("yatzy_sessions").select("code,dice,created_at").eq("teacher_id", ME.user.id).order("created_at", { ascending: false }).limit(6).then(({ data }) => {
+    if (!data || !data.length || !$("#mine")) return;
+    $("#mine").innerHTML = `<div class="card" style="margin-top:20px"><h2>Dine seneste spil</h2><div class="row">${data.map(x => `<button class="ghost small" data-open="${esc(x.code)}">${esc(x.code)} · ${new Date(x.created_at).toLocaleDateString("da-DK", { day: "numeric", month: "short" })}</button>`).join("")}</div></div>`;
+    $("#mine").querySelectorAll("[data-open]").forEach(b => b.onclick = async () => { if (await loadSession(b.dataset.open)) teacherDash(); else toast("Spillet findes ikke længere"); });
+  });
+  adminPanel().then(html => {
+    if (!$("#admin")) return; $("#admin").innerHTML = html;
+    $("#admin").querySelectorAll("[data-approve]").forEach(b => b.onclick = async () => { const { error } = await sb.rpc("set_teacher_active", { p_user: b.dataset.approve, p_active: true }); if (error) return toast(error.message); toast("Godkendt"); teacherSetup(); });
+  });
+  seg("#dSeg", v => dice = +v); seg("#zSeg", v => size = +v); seg("#sSeg", v => self = v === "1");
+  $("#back").onclick = () => { location.href = location.pathname; };
+  $("#create").onclick = async () => {
+    $("#create").disabled = true;
+    const L = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+    for (let i = 0; i < 6; i++) {
+      const code = Array.from({ length: 4 }, () => L[Math.floor(Math.random() * L.length)]).join("");
+      const { data, error } = await sb.from("yatzy_sessions").insert({ code, dice, group_count: 0, group_size: size, self_score: self, teacher_id: ME.user.id }).select().single();
+      if (data) {
+        await loadSession(code);
+        return teacherDash();
+      }
+      if (error && !String(error.message).includes("duplicate")) { toast(/row-level|policy/i.test(error.message) ? "Du skal være godkendt lærer for at oprette spil" : "Fejl: " + error.message); break; }
+    }
+    $("#create").disabled = false;
+  };
+}
+
+// How many groups for n students, aiming at `size` per group but keeping groups between 4 and 6 when possible
+function groupCountFor(n, size) {
+  if (n <= 0) return 0;
+  if (n < 4) return 1;
+  const lo = Math.ceil(n / 6), hi = Math.max(lo, Math.floor(n / 4));
+  return Math.min(hi, Math.max(lo, Math.round(n / size)));
+}
+
+async function divideGroups() {
+  const s = S.session;
+  const playing = Object.values(S.games).some(g => g.group_no <= s.group_count && g.state.status === "playing");
+  if (playing) {
+    openModal(`<h2>Del i grupper igen?</h2><p>Der er spil i gang. Hvis du deler igen, stopper alle spil, og eleverne kommer i nye grupper.</p>
+      <div class="row"><button id="yes">Ja, del igen</button><button class="ghost" data-close>Fortryd</button></div>`);
+    $("#yes").onclick = () => { closeModal(); doDivide(); };
+  } else doDivide();
+}
+async function doDivide() {
+  const s = S.session;
+  const ps = [...S.players];
+  const g = groupCountFor(ps.length, s.group_size);
+  if (!g) return toast("Der er ingen elever logget ind endnu");
+  if (g > 20) return toast("For mange elever til én session");
+  for (let i = ps.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ps[i], ps[j]] = [ps[j], ps[i]]; }
+  // make sure every group has a game row, and reset existing ones
+  const missing = []; for (let k = 1; k <= g; k++) if (!S.games[k]) missing.push({ session_id: s.id, group_no: k });
+  if (missing.length) { const { data } = await sb.from("yatzy_games").insert(missing).select(); (data || []).forEach(x => S.games[x.group_no] = x); }
+  for (let k = 1; k <= g; k++) if (S.games[k].state.status !== "lobby") await writeGame(k, st => { for (const key in st) delete st[key]; st.status = "lobby"; });
+  await Promise.all(ps.map((p, i) => { const gn = (i % g) + 1; p.group_no = gn; return sb.from("yatzy_players").update({ group_no: gn }).eq("id", p.id); }));
+  const { data } = await sb.from("yatzy_sessions").update({ group_count: g }).eq("id", s.id).select().single();
+  if (data) S.session = data;
+  toast(`${ps.length} elever er delt i ${g} grupper`);
+  renderGroups();
+}
+// A student who arrives after the groups are made goes into the smallest group
+function smallestGroup() {
+  const n = S.session.group_count; if (!n) return 0;
+  let best = 1, bestCount = Infinity;
+  for (let k = 1; k <= n; k++) { const c = S.players.filter(p => p.group_no === k).length; if (c < bestCount) { best = k; bestCount = c; } }
+  return best;
+}
+
+function teacherDash() {
+  if (!ME) return teacherGate();
+  S.role = "teacher";
+  const s = S.session;
+  const link = location.origin + location.pathname + "?kode=" + s.code;
+  app.innerHTML = `<div class="wrap">
+    <div class="row" style="justify-content:space-between;margin-bottom:16px">
+      <h1 style="margin:0">Yatzy · lærer</h1>
+      <div class="row"><span class="white" style="opacity:.8">${s.dice} terninger · grupper á ca. ${s.group_size} · ${s.self_score ? "eleverne regner selv" : "spillet viser point"}</span><button class="ghost small" id="home">Nyt spil</button></div>
+    </div>
+    <div class="card codebox" style="margin-bottom:20px">
+      <div id="qr"></div>
+      <div style="flex:1">
+        <div class="muted" style="font-weight:800">Eleverne går ind på linket og skriver koden</div>
+        <div class="code">${esc(s.code)}</div>
+        <div class="row"><input id="link" value="${esc(link)}" readonly style="max-width:460px"><button class="small" id="copy">Kopiér link</button></div>
+      </div>
+      <div id="ctrl" style="display:grid;gap:10px;min-width:230px"></div>
+    </div>
+    <div id="waiting"></div>
+    <div class="groups" id="groups"></div>
+  </div>`;
+  try { new QRCode($("#qr"), { text: link, width: 120, height: 120 }); } catch {}
+  $("#home").onclick = () => teacherSetup();
+  $("#copy").onclick = async () => { try { await navigator.clipboard.writeText(link); toast("Link kopieret – sæt det ind i Teams"); } catch { $("#link").select(); } };
+  S.onChange = renderGroups;
+  renderGroups();
+}
+
+function renderCtrl() {
+  const s = S.session, box = $("#ctrl"); if (!box) return;
+  const n = S.players.length, g = groupCountFor(n, s.group_size);
+  const unassigned = S.players.filter(p => !p.group_no || p.group_no > s.group_count).length;
+  box.innerHTML = `
+    <button id="divide" ${n ? "" : "disabled"}>${s.group_count ? "Del i grupper igen" : "Del i grupper"} <span style="font-weight:600;opacity:.85">(${n} → ${g || 0})</span></button>
+    ${s.group_count ? `<button id="startAll" class="ghost">Start alle grupper</button>` : ""}
+    <label class="row" style="margin:0;gap:8px;font-weight:700"><input type="checkbox" id="tNames" ${s.show_names ? "checked" : ""} style="width:22px;height:22px"> Vis elevernes navne</label>
+    <label class="row" style="margin:0;gap:8px;font-weight:700"><input type="checkbox" id="tTotals" ${s.show_totals ? "checked" : ""} style="width:22px;height:22px"> Vis summer undervejs</label>
+    ${unassigned && s.group_count ? `<div class="muted" style="font-size:14px">${unassigned} uden gruppe</div>` : ""}`;
+  $("#divide").onclick = divideGroups;
+  if ($("#startAll")) $("#startAll").onclick = async () => {
+    for (let k = 1; k <= s.group_count; k++) {
+      const game = S.games[k];
+      if (game && game.state.status !== "playing" && S.players.some(p => p.group_no === k)) await writeGame(k, st => Object.assign(st, startState(k)));
+    }
+  };
+  const setFlag = async (col, val) => { const { data } = await sb.from("yatzy_sessions").update({ [col]: val }).eq("id", s.id).select().single(); if (data) { S.session = data; renderGroups(); } };
+  $("#tNames").onchange = e => setFlag("show_names", e.target.checked);
+  $("#tTotals").onchange = e => setFlag("show_totals", e.target.checked);
+}
+
+function renderGroups() {
+  renderCtrl();
+  const s = S.session, box = $("#groups"); if (!box) return;
+  const waitBox = $("#waiting");
+  const unassigned = S.players.filter(p => !p.group_no || p.group_no > s.group_count);
+  waitBox.innerHTML = !s.group_count
+    ? `<div class="card" style="margin-bottom:20px"><h2>Logget ind: ${S.players.length}</h2>
+        <p class="muted">Når alle er inde, trykker du "Del i grupper". Spillet laver ${groupCountFor(S.players.length, s.group_size) || "…"} grupper á ca. ${s.group_size}.</p>
+        <div class="row">${S.players.map(p => `<span class="tag" style="font-size:15px">${esc(p.name)} <button class="ghost small" style="min-height:0;padding:0 4px;background:none" data-del="${p.id}" title="Fjern">✕</button></span>`).join("") || "<span class='muted'>Venter på elever…</span>"}</div></div>`
+    : unassigned.length ? `<div class="card" style="margin-bottom:20px"><b>Uden gruppe:</b> ${unassigned.map(p => playerRow(p, 0, true)).join("")}</div>` : "";
+  let html = "";
+  for (let g = 1; g <= s.group_count; g++) {
+    const game = S.games[g]; const st = game?.state || { status: "lobby" };
+    const members = S.players.filter(p => p.group_no === g);
+    const tag = st.status === "playing" ? '<span class="tag play">I gang</span>' : st.status === "done" ? '<span class="tag done">Færdig</span>' : '<span class="tag">Venter</span>';
+    let body = "";
+    if (st.status === "lobby") {
+      body = `<ul class="plist">${members.map(p => playerRow(p, g)).join("") || "<li class='muted'>Ingen elever</li>"}</ul>
+        <button class="small" data-start="${g}" ${members.length && game ? "" : "disabled"}>Start spil</button>`;
+    } else {
+      const cur = st.order[st.turn];
+      const rank = ranking(st, s.dice);
+      const late = members.filter(p => !st.order.includes(p.id));
+      body = `${st.status === "playing" ? `<div class="mini"><div class="dice">${st.dice.map((v, i) => dieHTML(v, i, { held: st.held[i] })).join("")}</div></div>
+        <div class="muted" style="font-size:14px">${esc(st.names[cur])} · kast ${st.rolls}/3</div>` : ""}
+        <ul class="plist">${rank.map(r => `<li class="${r.id === cur && st.status === "playing" ? "now" : ""}"><span>${presenceKnown ? `<span class="dot ${online[r.id] ? "" : "off"}" title="${online[r.id] ? "Online" : "Ikke forbundet"}"></span>` : ""}${r.id === cur && st.status === "playing" ? "▶ " : ""}${esc(r.name)}${s.self_score && st.errors[r.id] ? ` <span class="err" title="Forkerte pointudregninger">· ${st.errors[r.id]} fejl</span>` : ""}</span><span><b>${r.total}</b> ${st.status === "playing" ? `<button class="ghost small" data-kick="${g}" data-pid="${r.id}" title="Tag ud af spillet">✕</button>` : ""}</span></li>`).join("")}</ul>
+        ${late.length ? `<div class="muted" style="font-size:14px">Venter på næste spil: ${late.map(p => esc(p.name)).join(", ")}</div>` : ""}
+        ${st.last ? `<div class="muted" style="font-size:14px">Sidst: ${lastHTML(st, { teacher: true })}</div>` : ""}
+        <div class="row" style="margin-top:10px"><button class="small" data-pad="${g}">Vis blok</button>
+        ${st.status === "playing" ? `<button class="ghost small" data-skip="${g}">Spring tur over</button>` : ""}
+        <button class="ghost small" data-reset="${g}">Nyt spil</button></div>`;
+    }
+    html += `<div class="card g"><h3>Gruppe ${g} ${tag}</h3>${body}</div>`;
+  }
+  box.innerHTML = html;
+  const root = app;
+  root.querySelectorAll("[data-start]").forEach(b => b.onclick = () => { const g = +b.dataset.start; writeGame(g, st => Object.assign(st, startState(g))); });
+  root.querySelectorAll("[data-reset]").forEach(b => b.onclick = () => { const g = +b.dataset.reset; writeGame(g, st => { for (const k in st) delete st[k]; st.status = "lobby"; }); });
+  root.querySelectorAll("[data-skip]").forEach(b => b.onclick = () => writeGame(+b.dataset.skip, st => { st.last = { who: st.order[st.turn], text: "sprang over" }; nextTurn(st); }));
+  root.querySelectorAll("[data-kick]").forEach(b => b.onclick = () => writeGame(+b.dataset.kick, st => {
+    const idx = st.order.indexOf(b.dataset.pid); if (idx < 0) return false;
+    st.last = { who: b.dataset.pid, text: "blev taget ud" };
+    st.removed = [...(st.removed || []), b.dataset.pid];
+    const wasCur = idx === st.turn;
+    st.order.splice(idx, 1);
+    if (!st.order.length) { st.status = "done"; return; }
+    if (idx < st.turn) st.turn--;
+    if (st.turn >= st.order.length) st.turn = 0;
+    if (wasCur) { st.rolls = 0; st.held = st.held.map(() => false); st.dice = st.dice.map(() => 0); }
+    checkDone(st);
+  }));
+  root.querySelectorAll("[data-pad]").forEach(b => b.onclick = () => showPad(+b.dataset.pad));
+  root.querySelectorAll("[data-move]").forEach(sel => sel.onchange = async () => {
+    await sb.from("yatzy_players").update({ group_no: +sel.value }).eq("id", sel.dataset.move);
+  });
+  root.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => { await sb.from("yatzy_players").delete().eq("id", b.dataset.del); });
+}
+function playerRow(p, g, inline) {
+  const opts = (g ? [] : [`<option value="0" selected>Vælg gruppe</option>`]).concat(Array.from({ length: S.session.group_count }, (_, i) => `<option value="${i + 1}" ${i + 1 === g ? "selected" : ""}>Gruppe ${i + 1}</option>`)).join("");
+  const inner = `<span>${presenceKnown ? `<span class="dot ${online[p.id] ? "" : "off"}"></span>` : ""}${esc(p.name)}</span><span class="row" style="gap:6px"><select data-move="${p.id}" aria-label="Flyt ${esc(p.name)}">${opts}</select><button class="ghost small" data-del="${p.id}" title="Fjern">✕</button></span>`;
+  return inline ? `<span class="row" style="display:inline-flex;margin:4px 12px 4px 0">${inner}</span>` : `<li>${inner}</li>`;
+}
+function showPad(g) {
+  const st = S.games[g].state;
+  openModal(`<div class="row" style="justify-content:space-between"><h2>Gruppe ${g}</h2><button class="ghost small" data-close>Luk</button></div>${padHTML(st, S.session.dice, { teacher: true })}`);
+}
+
+function nextTurn(st) {
+  st.turn = (st.turn + 1) % st.order.length;
+  st.rolls = 0; st.held = st.held.map(() => false); st.dice = st.dice.map(() => 0);
+  checkDone(st);
+}
+function checkDone(st) {
+  if (st.order.every(id => sheetFull(st.scores[id], S.session.dice))) st.status = "done";
+  else { let guard = 0; while (sheetFull(st.scores[st.order[st.turn]], S.session.dice) && guard++ < 20) st.turn = (st.turn + 1) % st.order.length; }
+}
+
+/* ================= STUDENT ================= */
+function studentJoin(code) {
+  app.innerHTML = `<div class="wrap hero"><div class="card" style="max-width:460px;width:100%;text-align:left">
+    <h2>Kom med i spillet</h2>
+    <label for="c">Kode fra læreren</label><input id="c" value="${esc(code)}" maxlength="8" autocomplete="off" style="text-transform:uppercase;font-size:24px;font-weight:900;letter-spacing:.1em">
+    <button id="look" style="margin-top:14px;width:100%">Videre</button>
+    <div id="step2"></div>
+  </div>
+  <p style="position:fixed;bottom:12px;right:16px;margin:0"><a href="?laerer" class="white" style="opacity:.55;font-size:14px">Lærer</a></p></div>`;
+  const go = async () => {
+    const c = $("#c").value.trim().toUpperCase(); if (!c) return;
+    $("#look").disabled = true;
+    if (!(await loadSession(c))) { $("#look").disabled = false; return toast("Den kode findes ikke – tjek den igen"); }
+    const saved = store.get("yatzy_player_" + S.session.id);
+    if (saved && S.players.some(p => p.id === saved)) { S.me = saved; return studentGame(); }
+    $("#look").classList.add("hidden"); $("#c").disabled = true;
+    $("#step2").innerHTML = `<label for="n">Dit fornavn</label><input id="n" maxlength="20" autocomplete="off">
+      <button id="join" style="margin-top:16px;width:100%">Gå ind</button>`;
+    $("#n").focus();
+    const join = async () => {
+      const name = $("#n").value.trim(); if (!name) return toast("Skriv dit navn");
+      $("#join").disabled = true;
+      const { data: fresh } = await sb.from("yatzy_players").select("*").eq("session_id", S.session.id);
+      if (fresh) S.players = fresh;
+      const same = S.players.find(p => p.name.trim().toLowerCase() === name.toLowerCase());
+      if (same) {
+        openModal(`<h2>Er du ${esc(same.name)}?</h2><p>Der er allerede en ${esc(same.name)} i spillet. Hvis du er faldet ud, kan du komme tilbage til din plads.</p>
+          <div class="row"><button id="me">Ja, det er mig</button><button class="ghost" id="other">Nej, jeg er en anden</button></div>`);
+        $("#me").onclick = () => { closeModal(); S.me = same.id; store.set("yatzy_player_" + S.session.id, same.id); studentGame(); };
+        $("#other").onclick = () => { closeModal(); $("#join").disabled = false; $("#n").value = name + " " ; $("#n").focus(); toast("Skriv fx dit efternavns forbogstav bag navnet"); };
+        return;
+      }
+      const { data, error } = await sb.from("yatzy_players").insert({ session_id: S.session.id, name, group_no: smallestGroup() }).select().single();
+      if (error) { $("#join").disabled = false; return toast("Fejl: " + error.message); }
+      if (!S.players.some(p => p.id === data.id)) S.players.push(data);
+      S.me = data.id; store.set("yatzy_player_" + S.session.id, data.id);
+      studentGame();
+    };
+    $("#join").onclick = join; $("#n").onkeydown = e => { if (e.key === "Enter") join(); };
+  };
+  $("#look").onclick = go; $("#c").onkeydown = e => { if (e.key === "Enter") go(); };
+  if (code) go();
+}
+
+function studentGame() {
+  S.role = "student";
+  subscribe();
+  S.onChange = (type, g, old) => type === "presence" ? null : renderStudent(type === "game" && g && old && g.state.rollId !== old.state.rollId);
+  renderStudent(false);
+}
+function renderStudent(animate) {
+  const me = S.players.find(p => p.id === S.me);
+  if (!me) { app.innerHTML = `<div class="wrap hero"><div class="card"><h2>Du er blevet fjernet fra spillet</h2><button id="re">Gå ind igen</button></div></div>`; $("#re").onclick = () => { store.set("yatzy_player_" + S.session.id, null); studentJoin(S.session.code); }; return; }
+  const n = S.session.dice;
+  const opts = { myId: S.me };
+  if (!me.group_no || me.group_no > S.session.group_count) {
+    app.innerHTML = `<div class="wrap hero"><div>
+      ${diceRow(Array.from({ length: n }, (_, i) => (i % 6) + 1))}
+      <h1>Hej ${esc(me.name)}!</h1>
+      <p class="white" style="font-size:20px">Du er logget ind. Vent på, at læreren deler jer i grupper.</p>
+      <p class="white" style="opacity:.7">${S.players.length} elever er logget ind</p>
+    </div></div>`;
+    return;
+  }
+  const g = S.games[me.group_no]; const st = g?.state || { status: "lobby" };
+  const mates = S.players.filter(p => p.group_no === me.group_no);
+  if (st.status === "lobby" || !st.order.includes(S.me) && st.status !== "done") {
+    const waiting = st.status === "playing";
+    const ids = mates.map(p => p.id), names = Object.fromEntries(mates.map(p => [p.id, p.name]));
+    app.innerHTML = `<div class="wrap hero"><div>
+      ${diceRow(Array.from({ length: n }, (_, i) => (i % 6) + 1))}
+      <h1>Hej ${esc(me.name)}!</h1>
+      <p class="white" style="font-size:20px">Du er i <b>gruppe ${me.group_no}</b>. ${waiting ? "Der er et spil i gang – du kommer med i næste." : "Vent på at spillet starter."}</p>
+      <div class="card" style="max-width:420px;margin:20px auto;text-align:left"><b>Med i gruppen:</b><ul class="plist">${ids.map(id => `<li>${esc(nm(id, ids, names, opts))}</li>`).join("")}</ul>
+      ${waiting ? "" : `<button id="st" style="width:100%">Start spillet for gruppen</button>`}</div>
+    </div></div>`;
+    if ($("#st")) $("#st").onclick = () => writeGame(me.group_no, s => { if (s.status === "playing") return false; Object.assign(s, startState(me.group_no)); });
+    return;
+  }
+  if (st.status === "done") {
+    const r = ranking(st, n, opts);
+    app.innerHTML = `<div class="wrap"><div class="card" style="max-width:900px;margin:0 auto">
+      <h2>Spillet er slut! 🏆 ${esc(r[0]?.name)} vinder</h2>
+      <ol class="podium">${r.map(x => `<li>${esc(x.name)} – ${x.total} point</li>`).join("")}</ol>
+      ${padHTML(st, n, opts)}
+      <p class="muted">Læreren kan starte et nyt spil.</p></div></div>`;
+    return;
+  }
+  const cur = st.order[st.turn]; const mine = cur === S.me;
+  const canRoll = mine && st.rolls < 3;
+  const curName = nm(cur, st.seats || st.order, st.names, opts);
+  app.innerHTML = `<div class="wrap">
+    <div class="row" style="justify-content:space-between;margin-bottom:14px"><h1 style="margin:0;font-size:32px">Yatzy · gruppe ${me.group_no}</h1><span class="white">${esc(me.name)}</span></div>
+    <div class="board">
+      <div class="felt">
+        <div class="turn ${mine ? "me" : ""}">${mine ? "Din tur!" : esc(curName) + " slår"}</div>
+        <div class="rolls" aria-label="Kast brugt: ${st.rolls} af 3">${[0,1,2].map(i => `<span class="${i < st.rolls ? "used" : ""}"></span>`).join("")}</div>
+        <div class="dice" id="dice" style="--s:clamp(54px,9vw,84px)">${st.dice.map((v, i) => dieHTML(v, i, { held: st.held[i], click: mine && st.rolls > 0 && st.rolls < 3, roll: animate && !st.held[i] })).join("")}</div>
+        ${mine ? `<button class="bigbtn" id="roll" ${canRoll ? "" : "disabled"}>${st.rolls === 0 ? "Slå terningerne" : st.rolls < 3 ? "Slå igen (" + (3 - st.rolls) + " tilbage)" : "Vælg hvor du skriver"}</button>
+          <p style="opacity:.85">${st.rolls === 0 ? "" : st.rolls < 3 ? "Klik på de terninger, du vil holde. Eller skriv point i blokken." : "Klik på en grøn rubrik i blokken."}</p>` : `<p style="opacity:.85;margin-top:22px">Følg med – terningerne vises live.</p>`}
+        ${st.last ? `<p style="opacity:.75;font-size:15px">Sidst: ${lastHTML(st, opts)}</p>` : ""}
+      </div>
+      <div class="card">${padHTML(st, n, { ...opts, selfScore: S.session.self_score, hideTotals: !S.session.show_totals })}</div>
+    </div>
+  </div>`;
+  if (mine) {
+    const rb = $("#roll"); if (rb) rb.onclick = () => { rb.disabled = true; writeGame(me.group_no, s => {
+      if (s.order[s.turn] !== S.me || s.rolls >= 3) return false;
+      s.dice = s.dice.map((v, i) => s.held[i] && s.rolls > 0 ? v : 1 + Math.floor(Math.random() * 6));
+      s.rolls++; s.rollId = (s.rollId || 0) + 1;
+    }); };
+    app.querySelectorAll("[data-die]").forEach(d => d.onclick = () => writeGame(me.group_no, s => {
+      if (s.order[s.turn] !== S.me || s.rolls === 0 || s.rolls >= 3) return false;
+      const i = +d.dataset.die; s.held[i] = !s.held[i];
+    }));
+    app.querySelectorAll("td.pick").forEach(td => {
+      const pick = () => choose(me.group_no, td.dataset.cat);
+      td.onclick = pick; td.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } };
+    });
+  }
+}
+function choose(groupNo, catId) {
+  const st = S.games[groupNo].state; const n = S.session.dice;
+  const cat = CATS[n].find(c => c.id === catId);
+  const pts = scoreFor(cat, st.dice);
+  const commit = (extraErr) => writeGame(groupNo, s => {
+    if (s.order[s.turn] !== S.me || s.rolls === 0) return false;
+    s.scores[S.me] = s.scores[S.me] || {};
+    if (s.scores[S.me][catId] !== undefined) return false;
+    s.scores[S.me][catId] = pts;
+    if (extraErr) s.errors[S.me] = (s.errors[S.me] || 0) + extraErr;
+    s.last = { who: S.me, text: `skrev ${pts} i ${cat.label}` };
+    nextTurn(s);
+  });
+  if (!S.session.self_score) {
+    if (pts === 0) { openModal(`<h2>Skriv 0 i ${cat.label}?</h2><p>Dine terninger giver ikke point her. Vil du stryge rubrikken?</p><div class="row"><button id="yes">Ja, stryg den</button><button class="ghost" data-close>Fortryd</button></div>`); $("#yes").onclick = () => { closeModal(); commit(0); }; }
+    else commit(0);
+    return;
+  }
+  let tries = 0;
+  openModal(`<h2>${cat.label}</h2>
+    <div class="mini" style="margin-bottom:8px"><div class="dice">${st.dice.map((v, i) => dieHTML(v, i)).join("")}</div></div>
+    <label for="guess">Hvor mange point giver det? (0 hvis du vil stryge den)</label>
+    <input id="guess" inputmode="numeric" autocomplete="off" style="font-size:26px;font-weight:900;max-width:160px">
+    <p id="fb" class="err" aria-live="polite"></p>
+    <div class="row"><button id="ok">Skriv ind</button><button class="ghost" data-close>Vælg en anden</button></div>`);
+  const guess = $("#guess"); guess.focus();
+  const check = () => {
+    const v = parseInt(guess.value, 10); if (isNaN(v)) return;
+    if (v === pts) { closeModal(); toast("Rigtigt! " + pts + " point"); return commit(tries); }
+    tries++;
+    if (tries >= 3) { $("#fb").textContent = `Det giver ${pts} point. Det skriver vi ind.`; $("#ok").textContent = "OK"; $("#ok").onclick = () => { closeModal(); commit(tries); }; return; }
+    $("#fb").textContent = tries === 1 ? "Ikke helt – tæl efter igen." : "Stadig ikke rigtigt. Hvilke terninger tæller med?";
+    guess.select();
+  };
+  $("#ok").onclick = check; guess.onkeydown = e => { if (e.key === "Enter") check(); };
+}
+
+/* ---------- category tooltips ---------- */
+{
+  const tip = $("#tip");
+  const show = el => {
+    if (!S.session) return;
+    tip.innerHTML = exampleHTML(el.dataset.tip, S.session.dice);
+    tip.style.display = "block";
+    const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    let x = r.right + 12, y = r.top + r.height / 2 - h / 2;
+    if (x + w > innerWidth - 8) x = Math.max(8, r.left - w - 12);
+    if (x < 8 || r.left - w - 12 < 8 && r.right + 12 + w > innerWidth - 8) { x = Math.max(8, Math.min(r.left, innerWidth - w - 8)); y = r.bottom + 8; }
+    y = Math.max(8, Math.min(y, innerHeight - h - 8));
+    tip.style.left = x + "px"; tip.style.top = y + "px";
+  };
+  const hide = () => tip.style.display = "none";
+  document.addEventListener("mouseover", e => { const el = e.target.closest("[data-tip]"); el ? show(el) : hide(); });
+  document.addEventListener("focusin", e => { const el = e.target.closest("[data-tip]"); el ? show(el) : hide(); });
+  document.addEventListener("click", e => { const el = e.target.closest("[data-tip]"); el ? show(el) : hide(); });
+  addEventListener("scroll", hide, true);
+}
+
+home();
+}
+</script>
+</body>
+</html>
