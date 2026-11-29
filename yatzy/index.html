@@ -461,16 +461,14 @@ async function adminPanel() {
 
 function teacherSetup() {
   if (!ME) return teacherGate();
-  let dice = 5, size = 5, self = false;
+  let dice = 5, self = false;
   const seg = (id, on) => { $(id).onclick = e => { if (!e.target.dataset.v) return; on(e.target.dataset.v); [...$(id).children].forEach(b => b.classList.toggle("on", b === e.target)); }; };
   app.innerHTML = `<div class="wrap" style="max-width:640px">
     <div class="row" style="justify-content:space-between;margin-bottom:8px"><h1 style="margin:0">Nyt Yatzy-spil</h1><span class="row"><span class="white" style="opacity:.8">${esc(ME.teacher.name || ME.user.email)}</span><button class="ghost small" id="out">Log ud</button></span></div>
     <div class="card">
       <label>Antal terninger</label>
       <div class="seg" id="dSeg"><button data-v="5" class="on">5 terninger (Yatzy)</button><button data-v="6">6 terninger (Maxi)</button></div>
-      <label>Hvor mange i hver gruppe?</label>
-      <div class="seg" id="zSeg"><button data-v="4">Ca. 4</button><button data-v="5" class="on">Ca. 5</button><button data-v="6">Ca. 6</button></div>
-      <p class="muted" style="font-size:15px">Spillet deler selv eleverne i grupper ud fra, hvor mange der er logget ind.</p>
+      <p class="muted" style="font-size:15px">Grupperne laver du bagefter, når eleverne er logget ind.</p>
       <label>Hvem regner point ud?</label>
       <div class="seg" id="sSeg"><button data-v="0" class="on">Spillet viser point</button><button data-v="1">Eleverne regner selv</button></div>
       <p class="muted" style="font-size:15px">"Eleverne regner selv": eleven skriver selv pointtallet, og du kan se, hvor mange forsøg der skulle til.</p>
@@ -488,14 +486,14 @@ function teacherSetup() {
     if (!$("#admin")) return; $("#admin").innerHTML = html;
     $("#admin").querySelectorAll("[data-approve]").forEach(b => b.onclick = async () => { const { error } = await sb.rpc("set_teacher_active", { p_user: b.dataset.approve, p_active: true }); if (error) return toast(error.message); toast("Godkendt"); teacherSetup(); });
   });
-  seg("#dSeg", v => dice = +v); seg("#zSeg", v => size = +v); seg("#sSeg", v => self = v === "1");
+  seg("#dSeg", v => dice = +v); seg("#sSeg", v => self = v === "1");
   $("#back").onclick = () => { location.href = STUDENT_PATH; };
   $("#create").onclick = async () => {
     $("#create").disabled = true;
     const L = "ABCDEFGHJKLMNPQRSTUVWXYZ";
     for (let i = 0; i < 6; i++) {
       const code = Array.from({ length: 4 }, () => L[Math.floor(Math.random() * L.length)]).join("");
-      const { data, error } = await sb.from("yatzy_sessions").insert({ code, dice, group_count: 0, group_size: size, self_score: self, teacher_id: ME.user.id }).select().single();
+      const { data, error } = await sb.from("yatzy_sessions").insert({ code, dice, group_count: 0, group_size: 4, self_score: self, teacher_id: ME.user.id }).select().single();
       if (data) {
         await loadSession(code);
         return teacherDash();
@@ -506,37 +504,61 @@ function teacherSetup() {
   };
 }
 
-// How many groups for n students, aiming at `size` per group but keeping groups between 4 and 6 when possible
+// How many groups for n students when the teacher wants about `size` in each
 function groupCountFor(n, size) {
   if (n <= 0) return 0;
-  if (n < 4) return 1;
-  const lo = Math.ceil(n / 6), hi = Math.max(lo, Math.floor(n / 4));
-  return Math.min(hi, Math.max(lo, Math.round(n / size)));
+  return Math.max(1, Math.round(n / size));
 }
 
-async function divideGroups() {
+function confirmIfPlaying(title, fn) {
   const s = S.session;
   const playing = Object.values(S.games).some(g => g.group_no <= s.group_count && g.state.status === "playing");
-  if (playing) {
-    openModal(`<h2>Del i grupper igen?</h2><p>Der er spil i gang. Hvis du deler igen, stopper alle spil, og eleverne kommer i nye grupper.</p>
-      <div class="row"><button id="yes">Ja, del igen</button><button class="ghost" data-close>Fortryd</button></div>`);
-    $("#yes").onclick = () => { closeModal(); doDivide(); };
-  } else doDivide();
+  if (!playing) return fn();
+  openModal(`<h2>${title}</h2><p>Der er spil i gang. Hvis du fortsætter, stopper alle spil.</p>
+    <div class="row"><button id="yes">Ja, fortsæt</button><button class="ghost" data-close>Fortryd</button></div>`);
+  $("#yes").onclick = () => { closeModal(); fn(); };
+}
+const divideGroups = () => confirmIfPlaying("Del tilfældigt igen?", doDivide);
+const manualGroups = () => confirmIfPlaying("Lav nye grupper?", doManual);
+
+// Make sure games 1..g exist and are back in the lobby, then store the group count
+async function prepareGroups(g) {
+  const s = S.session;
+  const missing = []; for (let k = 1; k <= g; k++) if (!S.games[k]) missing.push({ session_id: s.id, group_no: k });
+  if (missing.length) { const { data, error } = await sb.from("yatzy_games").insert(missing).select(); if (error) { toast("Fejl: " + error.message); return false; } (data || []).forEach(x => S.games[x.group_no] = x); }
+  for (let k = 1; k <= g; k++) if (S.games[k].state.status !== "lobby") await writeGame(k, st => { for (const key in st) delete st[key]; st.status = "lobby"; });
+  const { data } = await sb.from("yatzy_sessions").update({ group_count: g }).eq("id", s.id).select().single();
+  if (data) S.session = data;
+  return true;
+}
+async function doManual() {
+  const s = S.session;
+  const g = Math.max(1, groupCountFor(S.players.length, s.group_size));
+  if (!(await prepareGroups(g))) return;
+  await Promise.all(S.players.filter(p => p.group_no).map(p => { p.group_no = 0; return sb.from("yatzy_players").update({ group_no: 0 }).eq("id", p.id); }));
+  toast(`${g} tomme grupper er klar – sæt eleverne ind`);
+  renderGroups();
+}
+async function addGroup() {
+  const g = S.session.group_count + 1;
+  if (g > 20) return toast("Højst 20 grupper");
+  if (await prepareGroups(g)) renderGroups();
+}
+async function removeLastGroup() {
+  const g = S.session.group_count;
+  if (!g || S.players.some(p => p.group_no === g)) return;
+  const { data } = await sb.from("yatzy_sessions").update({ group_count: g - 1 }).eq("id", S.session.id).select().single();
+  if (data) { S.session = data; renderGroups(); }
 }
 async function doDivide() {
   const s = S.session;
   const ps = [...S.players];
   const g = groupCountFor(ps.length, s.group_size);
   if (!g) return toast("Der er ingen elever logget ind endnu");
-  if (g > 20) return toast("For mange elever til én session");
+  if (g > 20) return toast("For mange grupper – vælg flere i hver gruppe");
   for (let i = ps.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ps[i], ps[j]] = [ps[j], ps[i]]; }
-  // make sure every group has a game row, and reset existing ones
-  const missing = []; for (let k = 1; k <= g; k++) if (!S.games[k]) missing.push({ session_id: s.id, group_no: k });
-  if (missing.length) { const { data } = await sb.from("yatzy_games").insert(missing).select(); (data || []).forEach(x => S.games[x.group_no] = x); }
-  for (let k = 1; k <= g; k++) if (S.games[k].state.status !== "lobby") await writeGame(k, st => { for (const key in st) delete st[key]; st.status = "lobby"; });
+  if (!(await prepareGroups(g))) return;
   await Promise.all(ps.map((p, i) => { const gn = (i % g) + 1; p.group_no = gn; return sb.from("yatzy_players").update({ group_no: gn }).eq("id", p.id); }));
-  const { data } = await sb.from("yatzy_sessions").update({ group_count: g }).eq("id", s.id).select().single();
-  if (data) S.session = data;
   toast(`${ps.length} elever er delt i ${g} grupper`);
   renderGroups();
 }
@@ -556,7 +578,7 @@ function teacherDash() {
   app.innerHTML = `<div class="wrap">
     <div class="row" style="justify-content:space-between;margin-bottom:16px">
       <h1 style="margin:0">Yatzy · lærer</h1>
-      <div class="row"><span class="white" style="opacity:.8">${s.dice} terninger · grupper á ca. ${s.group_size} · ${s.self_score ? "eleverne regner selv" : "spillet viser point"}</span><button class="ghost small" id="home">Nyt spil</button></div>
+      <div class="row"><span class="white" style="opacity:.8">${s.dice} terninger · ${s.self_score ? "eleverne regner selv" : "spillet viser point"}</span><button class="ghost small" id="home">Nyt spil</button></div>
     </div>
     <div class="card codebox" style="margin-bottom:20px">
       <div id="qr"></div>
@@ -579,36 +601,53 @@ function teacherDash() {
 
 function renderCtrl() {
   const s = S.session, box = $("#ctrl"); if (!box) return;
-  const n = S.players.length, g = groupCountFor(n, s.group_size);
-  const unassigned = S.players.filter(p => !p.group_no || p.group_no > s.group_count).length;
   box.innerHTML = `
-    <button id="divide" ${n ? "" : "disabled"}>${s.group_count ? "Del i grupper igen" : "Del i grupper"} <span style="font-weight:600;opacity:.85">(${n} → ${g || 0})</span></button>
-    ${s.group_count ? `<button id="startAll" class="ghost">Start alle grupper</button>` : ""}
+    ${s.group_count ? `<button id="startAll">Start alle grupper</button>` : ""}
     <label class="row" style="margin:0;gap:8px;font-weight:700"><input type="checkbox" id="tNames" ${s.show_names ? "checked" : ""} style="width:22px;height:22px"> Vis elevernes navne</label>
-    <label class="row" style="margin:0;gap:8px;font-weight:700"><input type="checkbox" id="tTotals" ${s.show_totals ? "checked" : ""} style="width:22px;height:22px"> Vis summer undervejs</label>
-    ${unassigned && s.group_count ? `<div class="muted" style="font-size:14px">${unassigned} uden gruppe</div>` : ""}`;
-  $("#divide").onclick = divideGroups;
+    <label class="row" style="margin:0;gap:8px;font-weight:700"><input type="checkbox" id="tTotals" ${s.show_totals ? "checked" : ""} style="width:22px;height:22px"> Vis summer undervejs</label>`;
   if ($("#startAll")) $("#startAll").onclick = async () => {
     for (let k = 1; k <= s.group_count; k++) {
       const game = S.games[k];
       if (game && game.state.status !== "playing" && S.players.some(p => p.group_no === k)) await writeGame(k, st => Object.assign(st, startState(k)));
     }
   };
-  const setFlag = async (col, val) => { const { data } = await sb.from("yatzy_sessions").update({ [col]: val }).eq("id", s.id).select().single(); if (data) { S.session = data; renderGroups(); } };
   $("#tNames").onchange = e => setFlag("show_names", e.target.checked);
   $("#tTotals").onchange = e => setFlag("show_totals", e.target.checked);
+}
+async function setFlag(col, val) {
+  const { data, error } = await sb.from("yatzy_sessions").update({ [col]: val }).eq("id", S.session.id).select().single();
+  if (error) return toast("Fejl: " + error.message);
+  if (data) { S.session = data; renderGroups(); }
+}
+
+// The "Grupper" panel: size, random or manual, add group, and students without a group
+function renderGrouping() {
+  const s = S.session, box = $("#waiting"); if (!box) return;
+  const n = S.players.length, g = groupCountFor(n, s.group_size);
+  const unassigned = S.players.filter(p => !p.group_no || p.group_no > s.group_count);
+  box.innerHTML = `<div class="card" style="margin-bottom:20px">
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">Grupper</h2><span class="tag" style="font-size:15px">${n} ${n === 1 ? "elev" : "elever"} logget ind</span></div>
+    <div class="row" style="margin-top:14px;gap:18px;align-items:flex-end">
+      <div><label style="margin-top:0">Antal i hver gruppe</label>
+        <div class="seg" id="zSeg">${[2,3,4,5,6].map(v => `<button data-v="${v}" class="${v === s.group_size ? "on" : ""}" style="min-width:52px">${v}</button>`).join("")}</div></div>
+      <button id="divide" ${n ? "" : "disabled"}>Del tilfældigt <span style="font-weight:600;opacity:.85">(${g || 0} ${g === 1 ? "gruppe" : "grupper"})</span></button>
+      <button id="manual" class="ghost" ${n ? "" : "disabled"}>Lav grupperne selv</button>
+      ${s.group_count ? `<button id="addG" class="ghost small">+ Tilføj gruppe</button>` : ""}
+    </div>
+    ${!n ? `<p class="muted" style="margin-bottom:0">Venter på elever… Del linket eller koden ovenfor.</p>` : ""}
+    ${n && !s.group_count ? `<div class="row" style="margin-top:16px">${S.players.map(p => `<span class="tag" style="font-size:15px">${presenceKnown ? `<span class="dot ${online[p.id] ? "" : "off"}"></span>` : ""}${esc(p.name)} <button class="ghost small" style="min-height:0;padding:0 4px;background:none" data-del="${p.id}" title="Fjern">✕</button></span>`).join("")}</div>` : ""}
+    ${s.group_count && unassigned.length ? `<div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--line)"><b>Uden gruppe (${unassigned.length}):</b> vælg en gruppe til hver elev<div class="row" style="margin-top:8px;gap:10px">${unassigned.map(p => playerRow(p, 0, true)).join("")}</div></div>` : ""}
+  </div>`;
+  $("#zSeg").onclick = e => { const v = +e.target.dataset.v; if (v && v !== s.group_size) setFlag("group_size", v); };
+  $("#divide").onclick = divideGroups;
+  $("#manual").onclick = manualGroups;
+  if ($("#addG")) $("#addG").onclick = addGroup;
 }
 
 function renderGroups() {
   renderCtrl();
   const s = S.session, box = $("#groups"); if (!box) return;
-  const waitBox = $("#waiting");
-  const unassigned = S.players.filter(p => !p.group_no || p.group_no > s.group_count);
-  waitBox.innerHTML = !s.group_count
-    ? `<div class="card" style="margin-bottom:20px"><h2>Logget ind: ${S.players.length}</h2>
-        <p class="muted">Når alle er inde, trykker du "Del i grupper". Spillet laver ${groupCountFor(S.players.length, s.group_size) || "…"} grupper á ca. ${s.group_size}.</p>
-        <div class="row">${S.players.map(p => `<span class="tag" style="font-size:15px">${esc(p.name)} <button class="ghost small" style="min-height:0;padding:0 4px;background:none" data-del="${p.id}" title="Fjern">✕</button></span>`).join("") || "<span class='muted'>Venter på elever…</span>"}</div></div>`
-    : unassigned.length ? `<div class="card" style="margin-bottom:20px"><b>Uden gruppe:</b> ${unassigned.map(p => playerRow(p, 0, true)).join("")}</div>` : "";
+  renderGrouping();
   let html = "";
   for (let g = 1; g <= s.group_count; g++) {
     const game = S.games[g]; const st = game?.state || { status: "lobby" };
@@ -617,7 +656,8 @@ function renderGroups() {
     let body = "";
     if (st.status === "lobby") {
       body = `<ul class="plist">${members.map(p => playerRow(p, g)).join("") || "<li class='muted'>Ingen elever</li>"}</ul>
-        <button class="small" data-start="${g}" ${members.length && game ? "" : "disabled"}>Start spil</button>`;
+        <div class="row"><button class="small" data-start="${g}" ${members.length && game ? "" : "disabled"}>Start spil</button>
+        ${!members.length && g === s.group_count ? `<button class="ghost small" data-rmg>Fjern gruppe</button>` : ""}</div>`;
     } else {
       const cur = st.order[st.turn];
       const rank = ranking(st, s.dice);
@@ -650,6 +690,7 @@ function renderGroups() {
     if (wasCur) { st.rolls = 0; st.held = st.held.map(() => false); st.dice = st.dice.map(() => 0); }
     checkDone(st);
   }));
+  root.querySelectorAll("[data-rmg]").forEach(b => b.onclick = removeLastGroup);
   root.querySelectorAll("[data-pad]").forEach(b => b.onclick = () => showPad(+b.dataset.pad));
   root.querySelectorAll("[data-move]").forEach(sel => sel.onchange = async () => {
     await sb.from("yatzy_players").update({ group_no: +sel.value }).eq("id", sel.dataset.move);
@@ -657,7 +698,7 @@ function renderGroups() {
   root.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => { await sb.from("yatzy_players").delete().eq("id", b.dataset.del); });
 }
 function playerRow(p, g, inline) {
-  const opts = (g ? [] : [`<option value="0" selected>Vælg gruppe</option>`]).concat(Array.from({ length: S.session.group_count }, (_, i) => `<option value="${i + 1}" ${i + 1 === g ? "selected" : ""}>Gruppe ${i + 1}</option>`)).join("");
+  const opts = [`<option value="0" ${g ? "" : "selected"}>${g ? "Ingen gruppe" : "Vælg gruppe"}</option>`].concat(Array.from({ length: S.session.group_count }, (_, i) => `<option value="${i + 1}" ${i + 1 === g ? "selected" : ""}>Gruppe ${i + 1}</option>`)).join("");
   const inner = `<span>${presenceKnown ? `<span class="dot ${online[p.id] ? "" : "off"}"></span>` : ""}${esc(p.name)}</span><span class="row" style="gap:6px"><select data-move="${p.id}" aria-label="Flyt ${esc(p.name)}">${opts}</select><button class="ghost small" data-del="${p.id}" title="Fjern">✕</button></span>`;
   return inline ? `<span class="row" style="display:inline-flex;margin:4px 12px 4px 0">${inner}</span>` : `<li>${inner}</li>`;
 }
