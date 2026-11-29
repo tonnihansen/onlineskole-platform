@@ -118,6 +118,11 @@ table.sc{border-collapse:collapse;width:100%;font-size:15px}
 .chip.all{width:auto;border-radius:34px;padding:0 18px;border-color:var(--gold)}
 .hint{font-size:14px;opacity:.85;margin:16px 0 0}.hint .cat{border-color:rgba(255,255,255,.5)}
 .bigbtn.ghost{background:#eef1f5;color:var(--ink)}
+.hands,.myhands{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.hwrap{display:grid;justify-items:center;gap:4px;padding:6px;border-radius:12px;border:2px solid transparent}
+.hwrap.multi{background:rgba(0,0,0,.15)}
+.hwrap.on{border-color:var(--gold);background:rgba(244,183,63,.15)}
+.hv{font-size:13px;font-weight:800}
 .gamenav{display:flex;gap:6px;margin-bottom:14px;background:rgba(0,0,0,.2);padding:5px;border-radius:14px;width:max-content;max-width:100%}
 .gamenav a{color:#fff;text-decoration:none;font-weight:800;padding:8px 16px;border-radius:10px;opacity:.75}
 .gamenav a.on{background:var(--paper);color:var(--ink);opacity:1}
@@ -197,42 +202,78 @@ function newShoe(decks = 4) {
 }
 const draw = st => { if (!st.shoe || st.shoe.length < 1) st.shoe = newShoe(); return st.shoe.pop(); };
 
-/* ---------- game engine (runs inside writeGame's mutate) ---------- */
+/* ---------- game engine (runs inside writeGame's mutate) ----------
+   Each player can hold several hands after a split:
+   hands[id] = [[cards], ...], hbets[id] = [bet per hand], hdone[id] = [bool], active[id] = index of the hand being played */
+const cardVal = c => { const r = rankOf(c); return r === "A" ? 11 : ["10", "J", "Q", "K"].includes(r) ? 10 : +r; };
 const inRound = st => st.order.filter(id => st.bets[id] > 0);           // players with a bet this round
 const canBet = st => st.order.filter(id => (st.chips[id] || 0) > 0 && !(st.sitout || {})[id]);
+const curHand = (st, id) => st.hands?.[id]?.[st.active?.[id] || 0];
+const totalBet = (st, id) => (st.hbets?.[id] || []).reduce((a, b) => a + b, 0) || st.bets?.[id] || 0;
+const natural = (st, id) => st.hands[id].length === 1 && isBlackjack(st.hands[id][0]);
+function canSplit(st, id) {
+  const h = curHand(st, id); if (!h || h.length !== 2 || st.hands[id].length >= 4) return false;
+  return cardVal(h[0]) === cardVal(h[1]) && (st.chips[id] || 0) >= totalBet(st, id) + st.hbets[id][st.active[id]];
+}
+function canDouble(st, id) {
+  const h = curHand(st, id); if (!h || h.length !== 2) return false;
+  return (st.chips[id] || 0) >= totalBet(st, id) + st.hbets[id][st.active[id]];
+}
 function maybeDeal(st) {
   const waiting = canBet(st).filter(id => st.bets[id] == null);
   if (waiting.length) return;
   if (!inRound(st).length) { st.last = { text: "Ingen bød i denne runde" }; return endRound(st); }
   st.dealer = [draw(st), draw(st)];
-  st.hands = {}; st.done = {}; st.doubled = {};
-  for (const id of inRound(st)) { st.hands[id] = [draw(st), draw(st)]; if (handValue(st.hands[id]) === 21) st.done[id] = true; }
+  st.hands = {}; st.hbets = {}; st.hdone = {}; st.active = {}; st.doubled = {}; st.done = {};
+  for (const id of inRound(st)) {
+    st.hands[id] = [[draw(st), draw(st)]]; st.hbets[id] = [st.bets[id]]; st.hdone[id] = [false]; st.doubled[id] = [false]; st.active[id] = 0;
+    if (handValue(st.hands[id][0]) === 21) { st.hdone[id][0] = true; st.done[id] = true; }
+  }
   st.status = "playing"; st.dealId = (st.dealId || 0) + 1;
   st.turn = -1; advance(st);
 }
+// The current hand is finished: move to the player's next hand, or to the next player
+function finishHand(st, id) {
+  st.hdone[id][st.active[id]] = true;
+  let i = st.hdone[id].findIndex(d => !d);
+  while (i >= 0 && handValue(st.hands[id][i]) >= 21) { st.hdone[id][i] = true; i = st.hdone[id].findIndex(d => !d); }
+  if (i >= 0) { st.active[id] = i; return; }
+  st.done[id] = true; advance(st);
+}
 function advance(st) {
-  const ids = inRound(st);
-  const next = ids.find(id => !st.done[id]);
+  const next = inRound(st).find(id => !st.done[id]);
   if (next) { st.turn = st.order.indexOf(next); return; }
   dealerPlay(st);
 }
+function splitHand(st, id) {
+  const a = st.active[id], h = st.hands[id][a], bet = st.hbets[id][a];
+  const aces = rankOf(h[0]) === "A";
+  st.hands[id].splice(a, 1, [h[0], draw(st)], [h[1], draw(st)]);
+  st.hbets[id].splice(a, 1, bet, bet);
+  st.hdone[id].splice(a, 1, false, false);
+  st.doubled[id].splice(a, 1, false, false);
+  if (aces) { st.hdone[id][a + 1] = true; return finishHand(st, id); } // split aces: one card each, then done
+  if (handValue(st.hands[id][a]) === 21) finishHand(st, id);
+}
 function dealerPlay(st) {
   const ids = inRound(st);
-  const alive = ids.some(id => handValue(st.hands[id]) <= 21 && !isBlackjack(st.hands[id]));
+  const alive = ids.some(id => !natural(st, id) && st.hands[id].some(h => handValue(h) <= 21));
   if (alive) while (handValue(st.dealer) < 17) st.dealer.push(draw(st));
   const d = handValue(st.dealer), dBJ = isBlackjack(st.dealer);
   st.results = {};
   for (const id of ids) {
-    const h = st.hands[id], p = handValue(h), bet = st.bets[id], pBJ = isBlackjack(h);
-    let res, delta;
-    if (p > 21) { res = "bust"; delta = -bet; }
-    else if (pBJ && !dBJ) { res = "bj"; delta = Math.floor(bet * 1.5); }
-    else if (dBJ && !pBJ) { res = "lose"; delta = -bet; }
-    else if (d > 21 || p > d) { res = "win"; delta = bet; }
-    else if (p === d) { res = "push"; delta = 0; }
-    else { res = "lose"; delta = -bet; }
+    const parts = st.hands[id].map((h, i) => {
+      const p = handValue(h), bet = st.hbets[id][i], pBJ = natural(st, id);
+      if (p > 21) return { res: "bust", delta: -bet };
+      if (pBJ && !dBJ) return { res: "bj", delta: Math.floor(bet * 1.5) };
+      if (dBJ && !pBJ) return { res: "lose", delta: -bet };
+      if (d > 21 || p > d) return { res: "win", delta: bet };
+      if (p === d) return { res: "push", delta: 0 };
+      return { res: "lose", delta: -bet };
+    });
+    const delta = parts.reduce((a, x) => a + x.delta, 0);
     st.chips[id] = (st.chips[id] || 0) + delta;
-    st.results[id] = { res, delta };
+    st.results[id] = { res: parts.length === 1 ? parts[0].res : delta > 0 ? "win" : delta < 0 ? "lose" : "push", delta, parts };
   }
   endRound(st);
 }
@@ -242,11 +283,12 @@ function endRound(st) {
 function nextRound(st) {
   const rounds = st.rounds || 0;
   if ((rounds && st.round >= rounds) || !st.order.some(id => (st.chips[id] || 0) > 0)) { st.status = "done"; return; }
-  st.round++; st.bets = {}; st.hands = {}; st.dealer = []; st.results = {}; st.done = {}; st.doubled = {}; st.sitout = {};
+  st.round++; st.bets = {}; st.hands = {}; st.hbets = {}; st.hdone = {}; st.active = {}; st.dealer = []; st.results = {}; st.done = {}; st.doubled = {}; st.sitout = {};
   if (!st.shoe || st.shoe.length < 40) st.shoe = newShoe();
   st.status = "betting"; st.last = null;
 }
 const RES_TXT = { bj: "Blackjack!", win: "Vandt", push: "Uafgjort", lose: "Tabte", bust: "Over 21" };
+const resText = r => !r ? "" : (r.parts && r.parts.length > 1 ? r.parts.map(p => RES_TXT[p.res]).join(" + ") + " → " : RES_TXT[r.res] + " ") + (r.delta > 0 ? "+" + r.delta : r.delta < 0 ? String(r.delta) : "±0");
 
 function startState(groupNo) {
   const ps = S.players.filter(p => p.group_no === groupNo);
@@ -267,16 +309,15 @@ function dealerHTML(st, opts) {
 }
 function seatHTML(st, id, opts) {
   const me = id === opts.myId, cur = st.status === "playing" && st.order[st.turn] === id;
-  const h = st.hands?.[id], bet = st.bets?.[id], r = st.results?.[id];
-  const v = handValue(h);
+  const hs = st.hands?.[id], bet = st.bets?.[id], r = st.results?.[id];
   const chipsVisible = me || opts.teacher || S.session.show_totals || st.status === "done";
   const state = st.status === "betting"
     ? ((st.sitout || {})[id] ? "Står over" : (st.chips[id] || 0) <= 0 ? "Ude" : bet != null ? `✓ Bud: ${bet}` : "Vælger indsats…")
-    : r ? `${RES_TXT[r.res]} ${r.delta > 0 ? "+" + r.delta : r.delta < 0 ? r.delta : ""}` : bet > 0 ? `Bud: ${bet}${st.doubled?.[id] ? " (fordoblet)" : ""}` : "Står over";
+    : r ? resText(r) : bet > 0 ? `Bud: ${totalBet(st, id)}` : "Står over";
   return `<div class="seat ${cur ? "cur" : ""} ${me ? "me" : ""} ${r ? "res-" + r.res : ""}">
     <div class="sname">${cur ? "▶ " : ""}${esc(nm(id, st.seats || st.order, st.names, opts))}</div>
-    ${h ? handHTML(h, { small: !me || opts.teacher }) : ""}
-    <div class="sinfo">${h && showSums(opts) ? `<b>${v > 21 ? "over 21" : v}</b> · ` : ""}${esc(state)}</div>
+    ${hs ? `<div class="hands">${hs.map((h, i) => `<div class="hwrap ${cur && hs.length > 1 && i === st.active[id] ? "on" : ""}">${handHTML(h, { small: true })}${showSums(opts) ? `<div class="hv">${handValue(h) > 21 ? "over 21" : handValue(h)}</div>` : ""}</div>`).join("")}</div>` : ""}
+    <div class="sinfo">${esc(state)}</div>
     ${chipsVisible ? `<div class="chips">🪙 ${st.chips?.[id] ?? 0}</div>` : ""}
   </div>`;
 }
@@ -287,12 +328,13 @@ function exampleHTML(id) {
   const T = {
     hit: ["Træk kort", "Du får ét kort mere. Kommer du over 21, har du tabt runden."],
     stand: ["Stå", "Du er tilfreds med dine kort. Så er det næste spillers tur."],
-    double: ["Fordobl", "Du fordobler din indsats og får præcis ét kort mere. Kun med dine to første kort."],
+    double: ["Fordobl", "Du fordobler din indsats og får præcis ét kort mere. Kun med to kort på hånden."],
+    split: ["Split", "Har du to kort med samme værdi, kan du dele dem i to hænder. Hver hånd får et nyt kort og sin egen indsats på samme beløb. Delte esser får kun ét kort hver."],
     values: ["Kortenes værdi", "2–10 tæller det, der står. Knægt, dame og konge tæller 10. Es tæller 11 – eller 1, hvis du ellers ville komme over 21."],
     bj: ["Blackjack", "Es + et 10'er-kort med de to første kort = 21. Du vinder 1½ gange din indsats."]
   }[id];
   if (!T) return "";
-  const ex = { values: ["KH", "7S", "AD"], bj: ["AS", "KH"], double: ["5H", "6C"] }[id];
+  const ex = { values: ["KH", "7S", "AD"], bj: ["AS", "KH"], double: ["5H", "6C"], split: ["8S", "8D"] }[id];
   return `<b>${T[0]}</b>${ex ? `<div class="hand small" style="margin:8px 0">${ex.map(c => cardHTML(c)).join("")}</div>` : "<br>"}${esc(T[1])}${id === "values" ? `<div style="opacity:.75;font-size:13px;margin-top:4px">Eksempel: 10 + 7 + 1 = 18</div>` : ""}`;
 }
 const RULES = `<h2>Sådan spiller du Blackjack</h2>
@@ -301,6 +343,7 @@ const RULES = `<h2>Sådan spiller du Blackjack</h2>
     <li><b>Kortenes værdi:</b> 2–10 tæller det, der står. Knægt, dame og konge tæller 10. Es tæller 11 eller 1.</li>
     <li><b>Indsats:</b> Vælg hvor mange jetoner du vil satse, før kortene deles ud.</li>
     <li><b>Træk kort</b> for at få et kort mere. <b>Stå</b>, når du er tilfreds. <b>Fordobl</b> giver dobbelt indsats og ét kort mere.</li>
+    <li><b>Split:</b> Har du to kort med samme værdi (fx to 8'ere), kan du dele dem i to hænder med hver sin indsats. Du spiller dem én ad gangen.</li>
     <li><b>Over 21</b> = du taber din indsats med det samme.</li>
     <li><b>Dealeren</b> trækker kort, til hun har mindst 17.</li>
     <li><b>Vinder du</b>, får du det samme som din indsats. <b>Blackjack</b> (es + 10'er-kort) giver 1½ gang indsatsen. Uafgjort = du beholder din indsats.</li>
@@ -724,9 +767,9 @@ function renderGroups() {
       const dv = handValue(st.dealer);
       body = `<div class="muted" style="font-size:14px;margin-bottom:6px">Runde ${st.round}${st.rounds ? " af " + st.rounds : ""}${st.dealer?.length ? ` · Dealer: ${st.dealer.map(c => rankOf(c) + SUIT_SYM[suitOf(c)]).join(" ")} (${dv})` : ""}</div>
         <ul class="plist">${ranking(st, 0).map(r => {
-          const h = st.hands?.[r.id], res = st.results?.[r.id], bet = st.bets?.[r.id];
+          const hs = st.hands?.[r.id], res = st.results?.[r.id], bet = st.bets?.[r.id];
           const info = st.status === "betting" ? ((st.sitout || {})[r.id] ? "står over" : (st.chips[r.id] || 0) <= 0 ? "ude" : bet != null ? "bud " + bet : "vælger…")
-            : res ? RES_TXT[res.res] + (res.delta ? (res.delta > 0 ? " +" : " ") + res.delta : "") : h ? `${h.map(c => rankOf(c)).join(" ")} = ${handValue(h)}` : "–";
+            : res ? resText(res) : hs ? hs.map(h => `${h.map(c => rankOf(c)).join(" ")} = ${handValue(h)}`).join(" | ") + ` (bud ${totalBet(st, r.id)})` : "–";
           return `<li class="${r.id === cur ? "now" : ""}"><span>${presenceKnown ? `<span class="dot ${online[r.id] ? "" : "off"}"></span>` : ""}${r.id === cur ? "▶ " : ""}${esc(r.name)} <span class="muted" style="font-size:13px">· ${esc(info)}</span>${s.self_score && st.errors[r.id] ? ` <span class="err" title="Forkerte sammenlægninger">· ${st.errors[r.id]} fejl</span>` : ""}</span><span><b>🪙 ${r.total}</b> ${st.status !== "done" ? `<button class="ghost small" data-kick="${g}" data-pid="${r.id}" title="Tag ud af spillet">✕</button>` : ""}</span></li>`;
         }).join("")}</ul>
         ${late.length ? `<div class="muted" style="font-size:14px">Venter på næste spil: ${late.map(p => esc(p.name)).join(", ")}</div>` : ""}
@@ -742,7 +785,7 @@ function renderGroups() {
   const root = app;
   root.querySelectorAll("[data-start]").forEach(b => b.onclick = () => { const g = +b.dataset.start; writeGame(g, st => Object.assign(st, startState(g))); });
   root.querySelectorAll("[data-reset]").forEach(b => b.onclick = () => { const g = +b.dataset.reset; writeGame(g, st => { for (const k in st) delete st[k]; st.status = "lobby"; }); });
-  root.querySelectorAll("[data-skip]").forEach(b => b.onclick = () => writeGame(+b.dataset.skip, st => { if (st.status !== "playing") return false; const id = st.order[st.turn]; st.done[id] = true; st.last = { who: id, text: "sprang over (står)" }; advance(st); }));
+  root.querySelectorAll("[data-skip]").forEach(b => b.onclick = () => writeGame(+b.dataset.skip, st => { if (st.status !== "playing") return false; const id = st.order[st.turn]; st.hdone[id] = st.hdone[id].map(() => true); st.done[id] = true; st.last = { who: id, text: "sprang over (står)" }; advance(st); }));
   root.querySelectorAll("[data-skipbet]").forEach(b => b.onclick = () => writeGame(+b.dataset.skipbet, st => { if (st.status !== "betting") return false; canBet(st).forEach(id => { if (st.bets[id] == null) { st.sitout[id] = true; st.bets[id] = 0; } }); maybeDeal(st); }));
   root.querySelectorAll("[data-next]").forEach(b => b.onclick = () => writeGame(+b.dataset.next, st => { if (st.status !== "roundEnd") return false; nextRound(st); }));
   root.querySelectorAll("[data-kick]").forEach(b => b.onclick = () => writeGame(+b.dataset.kick, st => {
@@ -859,7 +902,7 @@ function renderStudent(animate) {
       <p class="muted">Alle startede med ${S.session.start_chips} jetoner. Læreren kan starte et nyt spil.</p></div></div>`;
     return;
   }
-  const myChips = st.chips[S.me] || 0, myBet = st.bets[S.me], myHand = st.hands?.[S.me];
+  const myChips = st.chips[S.me] || 0, myBet = st.bets[S.me], myHands = st.hands?.[S.me], myActive = st.active?.[S.me] || 0;
   const mine = st.status === "playing" && st.order[st.turn] === S.me;
   const curName = st.status === "playing" ? nm(st.order[st.turn], st.seats || st.order, st.names, opts) : "";
   let action = "";
@@ -875,17 +918,17 @@ function renderStudent(animate) {
     }
   } else if (st.status === "playing") {
     if (mine) {
-      const canDouble = myHand.length === 2 && myChips >= myBet * 2;
-      action = `<div class="turn me">Din tur!</div>
+      action = `<div class="turn me">Din tur!${myHands.length > 1 ? ` <span style="font-size:17px">– hånd ${myActive + 1} af ${myHands.length}</span>` : ""}</div>
         <div class="row" style="justify-content:center;gap:12px">
           <button class="bigbtn" id="hit" data-tip="hit">Træk kort</button>
           <button class="bigbtn ghost" id="stand" data-tip="stand">Stå</button>
-          ${canDouble ? `<button class="bigbtn ghost" id="dbl" data-tip="double">Fordobl</button>` : ""}
+          ${canDouble(st, S.me) ? `<button class="bigbtn ghost" id="dbl" data-tip="double">Fordobl</button>` : ""}
+          ${canSplit(st, S.me) ? `<button class="bigbtn ghost" id="split" data-tip="split">Split</button>` : ""}
         </div>`;
-    } else action = `<div class="turn">${myHand && st.done[S.me] ? "Du står. " : ""}${esc(curName)} spiller…</div>`;
+    } else action = `<div class="turn">${myHands && st.done[S.me] ? "Du er færdig. " : ""}${esc(curName)} spiller…</div>`;
   } else if (st.status === "roundEnd") {
     const r = st.results?.[S.me];
-    action = `<div class="turn ${r && r.delta > 0 ? "me" : ""}">${r ? `${RES_TXT[r.res]}${r.delta ? (r.delta > 0 ? " +" : " ") + r.delta + " jetoner" : ""}` : "Runden er slut"}</div>
+    action = `<div class="turn ${r && r.delta > 0 ? "me" : ""}">${r ? resText(r) + (r.delta ? " jetoner" : "") : "Runden er slut"}</div>
       <button class="bigbtn" id="next">${st.rounds && st.round >= st.rounds ? "Se resultatet" : "Næste runde"}</button>`;
   }
   const fresh = animate ? 0 : null;
@@ -896,8 +939,11 @@ function renderStudent(animate) {
       ${dealerHTML(st, opts)}
       <div class="seats">${st.order.filter(id => id !== S.me).map(id => seatHTML(st, id, opts)).join("")}</div>
       <div class="myseat">
-        ${myHand ? `<div class="hand big">${myHand.map((c, i) => cardHTML(c, { fresh: fresh != null })).join("")}</div>
-          ${showSums(opts) ? `<div class="mysum">${handValue(myHand) > 21 ? "Over 21!" : handValue(myHand)}${myBet ? ` <span>· indsats ${myBet}${st.doubled?.[S.me] ? " (fordoblet)" : ""}</span>` : ""}</div>` : myBet ? `<div class="mysum"><span>Indsats ${myBet}</span></div>` : ""}` : ""}
+        ${myHands ? `<div class="myhands">${myHands.map((h, i) => {
+            const v = handValue(h), on = mine && myHands.length > 1 && i === myActive, b = st.hbets[S.me][i], pr = st.results?.[S.me]?.parts?.[i];
+            return `<div class="hwrap ${on ? "on" : ""} ${myHands.length > 1 ? "multi" : ""}"><div class="hand ${myHands.length > 2 ? "" : "big"}">${h.map((c, j) => cardHTML(c, { fresh: fresh != null && j === h.length - 1 && (i === myActive || myHands.length === 1) })).join("")}</div>
+              <div class="mysum">${showSums(opts) ? (v > 21 ? "Over 21!" : v) : ""} <span>${showSums(opts) ? "· " : ""}indsats ${b}${st.doubled[S.me][i] ? " (fordoblet)" : ""}${pr && myHands.length > 1 ? " · " + RES_TXT[pr.res] : ""}</span></div></div>`;
+          }).join("")}</div>` : ""}
         <div class="action">${action}</div>
         <p class="hint"><span class="cat" tabindex="0" data-tip="values">Hvad er kortene værd?</span> · <span class="cat" tabindex="0" data-tip="bj">Hvad er blackjack?</span></p>
       </div>
@@ -911,18 +957,23 @@ function renderStudent(animate) {
   if ($("#cbok")) { $("#cbok").onclick = () => bet($("#cb").value); $("#cb").onkeydown = e => { if (e.key === "Enter") bet($("#cb").value); }; }
   if ($("#undo")) $("#undo").onclick = () => writeGame(G, s => { if (s.status !== "betting") return false; delete s.bets[S.me]; });
   if ($("#next")) $("#next").onclick = () => writeGame(G, s => { if (s.status !== "roundEnd") return false; nextRound(s); });
+  const myTurn = s => s.status === "playing" && s.order[s.turn] === S.me;
   if ($("#hit")) $("#hit").onclick = () => writeGame(G, s => {
-    if (s.status !== "playing" || s.order[s.turn] !== S.me) return false;
-    s.hands[S.me].push(draw(s)); s.dealId++;
-    const v = handValue(s.hands[S.me]);
-    if (v > 21) { s.done[S.me] = true; s.last = { who: S.me, text: "kom over 21" }; advance(s); }
-    else if (v === 21) { s.done[S.me] = true; advance(s); }
+    if (!myTurn(s)) return false;
+    const h = curHand(s, S.me); h.push(draw(s)); s.dealId++;
+    const v = handValue(h);
+    if (v > 21) { s.last = { who: S.me, text: "kom over 21" }; finishHand(s, S.me); }
+    else if (v === 21) finishHand(s, S.me);
   });
   if ($("#dbl")) $("#dbl").onclick = () => writeGame(G, s => {
-    if (s.status !== "playing" || s.order[s.turn] !== S.me || s.hands[S.me].length !== 2) return false;
-    if ((s.chips[S.me] || 0) < s.bets[S.me] * 2) return false;
-    s.bets[S.me] *= 2; s.doubled[S.me] = true; s.hands[S.me].push(draw(s)); s.done[S.me] = true; s.dealId++;
-    s.last = { who: S.me, text: "fordoblede" }; advance(s);
+    if (!myTurn(s) || !canDouble(s, S.me)) return false;
+    const a = s.active[S.me];
+    s.hbets[S.me][a] *= 2; s.doubled[S.me][a] = true; curHand(s, S.me).push(draw(s)); s.dealId++;
+    s.last = { who: S.me, text: "fordoblede" }; finishHand(s, S.me);
+  });
+  if ($("#split")) $("#split").onclick = () => writeGame(G, s => {
+    if (!myTurn(s) || !canSplit(s, S.me)) return false;
+    s.last = { who: S.me, text: "splittede" }; splitHand(s, S.me); s.dealId++;
   });
   if ($("#stand")) $("#stand").onclick = () => standWithCheck(G);
 }
@@ -931,11 +982,11 @@ function renderStudent(animate) {
 function standWithCheck(G) {
   const doStand = errs => writeGame(G, s => {
     if (s.status !== "playing" || s.order[s.turn] !== S.me) return false;
-    s.done[S.me] = true; if (errs) s.errors[S.me] = (s.errors[S.me] || 0) + errs;
-    s.last = { who: S.me, text: "står" }; advance(s);
+    if (errs) s.errors[S.me] = (s.errors[S.me] || 0) + errs;
+    s.last = { who: S.me, text: "står" }; finishHand(s, S.me);
   });
   if (!S.session.self_score) return doStand(0);
-  const hand = S.games[G].state.hands[S.me], val = handValue(hand);
+  const hand = curHand(S.games[G].state, S.me), val = handValue(hand);
   let tries = 0;
   openModal(`<h2>Hvad er din sum?</h2>
     <div class="hand" style="margin:8px 0 12px">${hand.map(c => cardHTML(c)).join("")}</div>
