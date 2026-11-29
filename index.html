@@ -1,4 +1,60 @@
 <!DOCTYPE html>
-<html lang="da"><head><meta charset="utf-8"><title>Onlineskolen – spil</title>
-<meta http-equiv="refresh" content="0; url=/yatzy/"><script>location.replace("/yatzy/" + location.search)</script></head>
-<body><a href="/yatzy/">Gå til Yatzy</a></body></html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Onlineskolen – spil</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;800;900&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<style>
+:root{--paper:#fffdf6;--ink:#1d2430;--muted:#5d6878;--accent:#e8463b;--line:#e4dccb;--table:#14365a;--gold:#f4b73f}
+*{box-sizing:border-box}
+body{margin:0;font:17px/1.5 Nunito,system-ui,sans-serif;color:var(--ink);background:radial-gradient(circle at 30% 0%,#1d4b7a,#14365a 45%,#0e2843);min-height:100vh;display:grid;place-items:center;padding:20px}
+.card{background:var(--paper);border-radius:18px;padding:26px;box-shadow:0 10px 30px rgba(0,0,0,.25);width:100%;max-width:440px}
+h1{color:#fff;font-size:clamp(30px,5vw,44px);font-weight:900;text-align:center;margin:0 0 6px}
+p.sub{color:#fff;opacity:.8;text-align:center;margin:0 0 22px}
+.icons{text-align:center;font-size:44px;margin-bottom:8px;letter-spacing:8px}
+label{font-weight:800;display:block;margin:0 0 6px}
+input{font:inherit;width:100%;padding:12px;border:2px solid var(--line);border-radius:10px;font-size:26px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;text-align:center}
+input:focus-visible,button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button{font:inherit;font-weight:800;border:0;border-radius:12px;padding:14px;width:100%;margin-top:14px;background:var(--accent);color:#fff;cursor:pointer;min-height:48px}
+button:disabled{opacity:.5}
+.err{color:var(--accent);font-weight:800;min-height:1.5em;margin:10px 0 0;text-align:center}
+.teacher{position:fixed;bottom:12px;right:16px;color:#fff;opacity:.55;font-size:14px}
+</style>
+</head>
+<body>
+<main>
+  <div class="icons" aria-hidden="true">🎲🃏</div>
+  <h1>Onlineskolens spil</h1>
+  <p class="sub">Skriv koden, du har fået af din lærer</p>
+  <form class="card" id="f">
+    <label for="c">Kode</label>
+    <input id="c" maxlength="8" autocomplete="off" autofocus>
+    <button id="go">Gå til spillet</button>
+    <p class="err" id="err" aria-live="polite"></p>
+  </form>
+</main>
+<a class="teacher" href="/laerer">Lærer</a>
+<script>
+{
+  const sb = window.supabase.createClient("https://vumooghgnvzdkgulodki.supabase.co", "sb_publishable_4Fbp1Yc9PT2-nJnliEvb8A_LE_m4XmP");
+  const GAMES = [["yatzy_sessions", "/yatzy/"], ["bj_sessions", "/blackjack/"]];
+  const f = document.getElementById("f"), c = document.getElementById("c"), err = document.getElementById("err"), go = document.getElementById("go");
+  const pre = new URLSearchParams(location.search).get("kode"); if (pre) c.value = pre;
+  f.addEventListener("submit", async e => {
+    e.preventDefault();
+    const code = c.value.trim().toUpperCase(); if (!code) return;
+    go.disabled = true; err.textContent = "";
+    for (const [table, path] of GAMES) {
+      const { data } = await sb.from(table).select("id").eq("code", code).maybeSingle();
+      if (data) { location.href = path + "?kode=" + encodeURIComponent(code); return; }
+    }
+    go.disabled = false; err.textContent = "Den kode findes ikke – tjek den igen";
+  });
+  if (pre) f.requestSubmit();
+}
+</script>
+</body>
+</html>
