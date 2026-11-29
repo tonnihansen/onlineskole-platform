@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/laerer", "destination": "/yatzy/index.html" },
+    { "source": "/laerer/", "destination": "/yatzy/index.html" }
+  ]
+}
