@@ -2,10 +2,10 @@
   "rewrites": [
     {
       "source": "/laerer",
-      "destination": "/yatzy/index.html"
+      "destination": "/laerer/index.html"
     },
     {
-      "source": "/laerer/",
+      "source": "/laerer/yatzy/",
       "destination": "/yatzy/index.html"
     },
     {

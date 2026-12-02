@@ -124,8 +124,8 @@ const SB_URL = "https://vumooghgnvzdkgulodki.supabase.co";
 const SB_KEY = "sb_publishable_4Fbp1Yc9PT2-nJnliEvb8A_LE_m4XmP";
 const sb = window.supabase.createClient(SB_URL, SB_KEY);
 const STUDENT_PATH = location.pathname.startsWith("/laerer") ? "/yatzy/" : location.pathname.replace(/[^/]*$/, "");
-const TEACHER_URL = location.origin + "/laerer";
-const isTeacherPage = () => location.pathname.replace(/\/+$/, "").endsWith("/laerer") || new URLSearchParams(location.search).has("laerer");
+const TEACHER_URL = location.origin + "/laerer/yatzy";
+const isTeacherPage = () => location.pathname.startsWith("/laerer") || new URLSearchParams(location.search).has("laerer");
 
 /* ---------- helpers ---------- */
 const $ = s => document.querySelector(s);
@@ -471,7 +471,7 @@ function teacherSetup() {
   let dice = 5, self = false;
   const seg = (id, on) => { $(id).onclick = e => { if (!e.target.dataset.v) return; on(e.target.dataset.v); [...$(id).children].forEach(b => b.classList.toggle("on", b === e.target)); }; };
   app.innerHTML = `<div class="wrap" style="max-width:640px">
-    <nav class="gamenav" aria-label="Vælg spil"><a href="/laerer" class="on">🎲 Yatzy</a><a href="/laerer/blackjack">🃏 Blackjack</a><a href="/laerer/pakkeleg">🎁 Pakkeleg</a></nav>
+    <nav class="gamenav" aria-label="Vælg spil"><a href="/laerer">Alle spil</a><a href="/laerer/yatzy" class="on">🎲 Yatzy</a><a href="/laerer/blackjack">🃏 Blackjack</a><a href="/laerer/pakkeleg">🎁 Pakkeleg</a></nav>
     <div class="row" style="justify-content:space-between;margin-bottom:8px"><h1 style="margin:0">Nyt Yatzy-spil</h1><span class="row"><span class="white" style="opacity:.8">${esc(ME.teacher.name || ME.user.email)}</span><button class="ghost small" id="out">Log ud</button></span></div>
     <div class="card">
       <label>Antal terninger</label>
