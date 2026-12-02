@@ -546,7 +546,7 @@ function teacherSetup() {
   let rounds = 10, chips = 100, self = false;
   const seg = (id, on) => { $(id).onclick = e => { if (!e.target.dataset.v) return; on(e.target.dataset.v); [...$(id).children].forEach(b => b.classList.toggle("on", b === e.target)); }; };
   app.innerHTML = `<div class="wrap" style="max-width:640px">
-    <nav class="gamenav" aria-label="Vælg spil"><a href="/laerer">🎲 Yatzy</a><a href="/laerer/blackjack" class="on">🃏 Blackjack</a></nav>
+    <nav class="gamenav" aria-label="Vælg spil"><a href="/laerer">🎲 Yatzy</a><a href="/laerer/blackjack" class="on">🃏 Blackjack</a><a href="/laerer/pakkeleg">🎁 Pakkeleg</a></nav>
     <div class="row" style="justify-content:space-between;margin-bottom:8px"><h1 style="margin:0">Nyt Blackjack-spil</h1><span class="row"><span class="white" style="opacity:.8">${esc(ME.teacher.name || ME.user.email)}</span><button class="ghost small" id="out">Log ud</button></span></div>
     <div class="card">
       <label>Antal runder</label>
