@@ -29,7 +29,7 @@ p{margin:0 0 8px}a{color:inherit}
 .mini{min-height:36px;padding:0 11px;border-radius:9px;border:1.5px solid currentColor;background:transparent;color:inherit;font:700 14px Nunito,sans-serif;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .mini:disabled{opacity:.4;cursor:not-allowed}
 :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-input[type=text],input[type=number],input:not([type]),select{font:16px Nunito,sans-serif;min-height:44px;padding:0 12px;border-radius:11px;border:2px solid var(--line);background:var(--card);color:var(--ink);width:100%}
+input[type=text],input[type=number],input[type=email],input[type=password],input:not([type]),select{font:16px Nunito,sans-serif;min-height:44px;padding:0 12px;border-radius:11px;border:2px solid var(--line);background:var(--card);color:var(--ink);width:100%}
 select{width:auto;min-height:38px;padding:0 8px;font-size:15px}
 label{display:grid;gap:5px;font-weight:800}
 .chk{display:flex;gap:10px;align-items:flex-start;font-weight:600}.chk input{width:22px;height:22px;margin-top:2px;accent-color:var(--red);flex:none}
@@ -208,6 +208,7 @@ button.gb{cursor:pointer}
 .win{position:relative;text-align:center;padding:10px 0}.winhd{display:grid;justify-items:center;gap:6px;margin-bottom:16px}.winhd h2{font-size:40px;color:var(--red);margin:0}.winhd p{font:600 20px Fredoka,sans-serif;margin:0}
 .win.lose .winhd h2{color:var(--ink)}.wingal{max-width:720px;margin:0 auto;justify-content:center;grid-template-columns:repeat(auto-fit,minmax(180px,240px))}
 .gnav{display:flex;gap:4px;background:rgba(0,0,0,.18);padding:3px;border-radius:10px}.gnav a{color:#fff;text-decoration:none;font-weight:800;font-size:14px;padding:5px 10px;border-radius:8px;opacity:.8}.gnav a:hover{opacity:1;background:rgba(255,255,255,.15)}
+.joinf label{margin-top:2px}.joinf input[type=email],.joinf input[type=password]{font-size:17px}
 /* toast */
 .toast{position:fixed;left:50%;top:76px;transform:translate(-50%,-20px);opacity:0;pointer-events:none;background:#1e1a17;color:#fff;padding:12px 20px;border-radius:14px;font:600 18px Fredoka,sans-serif;transition:.25s;z-index:50;max-width:90%;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.3)}
 .toast.show{opacity:1;transform:translate(-50%,0)}.toast.good{background:#1f7a52}.toast.bad{background:var(--red)}.toast.big{font-size:26px;background:var(--gold);color:#2b1b00}
