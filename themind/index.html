@@ -53,7 +53,8 @@ label{display:grid;gap:5px;font-weight:800}
 .lvl{display:flex;gap:12px;align-items:center}.lvl img{width:62px;border-radius:7px;box-shadow:0 4px 12px #000a}
 .lvl b{font:700 30px Oswald;color:var(--gold);display:block;line-height:1}
 .tokens{display:flex;gap:18px;flex-wrap:wrap}.tok{display:flex;gap:4px;align-items:center}.tok img{width:30px;border-radius:4px;box-shadow:0 2px 6px #000a}.tok img.gone{opacity:.15;filter:grayscale(1)}
-.starbtn{background:none;padding:3px;min-height:0;border-radius:8px;display:flex;gap:4px;outline:2px solid var(--gold);outline-offset:2px;box-shadow:0 0 14px #f6b13c66}.starbtn:hover{transform:translateY(-2px) rotate(-3deg);filter:brightness(1.15)}
+.starwrap{display:grid;justify-items:center;gap:2px;margin-left:14px;padding-left:14px;border-left:1px dashed var(--line);position:relative}.starcard{position:relative;display:block}.starcard .cnt{position:absolute;right:-8px;top:-8px;background:var(--gold);color:#1a0d02;font:700 15px Oswald;border-radius:99px;padding:1px 8px;box-shadow:0 2px 6px #000a}.hand .starcard .nc{outline:none}.hand button.starcard .nc{outline:3px solid var(--gold);outline-offset:3px}
+.oldstarbtn{background:none;padding:3px;min-height:0;border-radius:8px;display:flex;gap:4px;outline:2px solid var(--gold);outline-offset:2px;box-shadow:0 0 14px #f6b13c66}.starbtn:hover{transform:translateY(-2px) rotate(-3deg);filter:brightness(1.15)}
 .tok img{width:38px}.tok span{font-size:14px;color:var(--mut);margin-right:4px}
 .mates{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 .mate{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:8px 12px;display:grid;gap:4px;justify-items:center;min-width:110px}
@@ -73,7 +74,12 @@ label{display:grid;gap:5px;font-weight:800}
 .rules{font-size:16px}.rules li{margin-bottom:4px}
 .helpb{border-color:var(--gold);background:#3a2a0c;color:#fff}
 /* ---- lærer ---- */
-.teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px}
+.team.mine{border-color:var(--or2)}
+.pvtop{display:flex;gap:10px;align-items:center}.pvlvl{width:44px;border-radius:5px;box-shadow:0 3px 8px #000a}.pvtok{display:flex;gap:3px;flex-wrap:wrap;margin:2px 0}.pvtok img{width:20px;border-radius:3px}
+.pvtable{display:flex;gap:16px;align-items:center;justify-content:center;flex-wrap:wrap;background:radial-gradient(260px 140px at 50% 50%,#1d2333,#0b0d14 75%);border:1px solid var(--line);border-radius:14px;padding:10px;min-height:120px}
+.pvpile{display:grid;justify-items:center;gap:4px}.pvpile .nc.pv{--w:62px}
+.pvhand{display:flex;gap:2px;flex-wrap:wrap;justify-content:flex-end;flex:1}.pvhand .nc{--w:32px;box-shadow:none;border-radius:3px}.pvhand .back{border-radius:2px;box-shadow:none}
 .team{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;display:grid;gap:8px;align-content:start}
 .team h3{display:flex;justify-content:space-between;gap:8px;align-items:center;margin:0}
 .tg{font-size:13px;border-radius:6px;padding:1px 8px;background:var(--panel2);border:1px solid var(--line);font-family:Nunito;font-weight:800}
@@ -228,7 +234,7 @@ function bots(){const now=Date.now();for(const t of S.teams){
 
 /* ---------- HOST (lærer) ---------- */
 class Host{
- constructor(root){this.root=root;S=fresh();this.chans={};this.lastModel={};this.lastPub='';this.showHands=false;this.timer=setInterval(()=>this.tick(),250);
+ constructor(root){this.root=root;S=fresh();this.L={};this.chans={};this.lastModel={};this.lastPub='';this.showHands=false;this.timer=setInterval(()=>this.tick(),250);
   this.h={click:e=>this.click(e),change:e=>this.change(e)};for(const k in this.h)root.addEventListener(k,this.h[k])}
  destroy(){clearInterval(this.timer);for(const k in this.h)this.root.removeEventListener(k,this.h[k]);this.pubSub&&this.pubSub.off();Object.values(this.chans).forEach(c=>c.off())}
  online(){return !!(sb&&!DEMO&&ME)}
@@ -282,7 +288,14 @@ class Host{
  broadcast(){if(!S.code)return this.render();const pb=JSON.stringify(this.pub());if(pb!==this.lastPub){this.lastPub=pb;bus.send(pubName(S.code),this.pub())}
   S.players.forEach(p=>this.sendModel(p.id));this.persist();this.render()}
  /* --- lærerens handlinger --- */
+ meId(){const p=S.players.find(p=>p.teacher);return p&&p.id}
  click(e){const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(b.closest('[data-my]')){const pid=this.meId();if(!pid)return;const t=P(pid).team&&TM(P(pid).team);let m=null;
+   if(d.play)m={t:'play',v:+d.play};else if(d.ready)m={t:'ready'};else if(d.stop)m={t:'stop'};else if(d.star)m={t:'star'};
+   else if(d.vote&&t&&t.starProp)m={t:'vote',id:t.starProp.id,yes:d.vote==='1'};else if(d.blind)m={t:'blind'};else if(d.retry)m={t:'retry'};
+   if(m){b.disabled=true;this.onPriv(pid,m)}return}
+  if(d.a==='join'){if(this.meId())return;const tn=ME&&ME.teacher&&ME.teacher.name;const name=tn?tn.split(' ')[0]+' (lærer)':'Lærer';S.players.push({id:'p'+uid(),name,bot:false,teacher:true,team:null});
+   if(S.phase==='lobby'&&!S.manual)makeTeams();log(`${name} er med i spillet.`);return this.broadcast()}
   if(d.a==='bot'){const used=S.players.map(p=>p.name);const name=BOTN.find(n=>!used.includes(n))||'Testspiller '+(S.players.length+1);const p={id:'p'+uid(),name,bot:true,team:null};S.players.push(p);
    if(S.phase==='lobby'&&!S.manual)makeTeams();log(`${name} er tilføjet.`);return this.broadcast()}
   if(d.a==='shuffle'){S.manual=false;makeTeams();return this.broadcast()}
@@ -314,7 +327,8 @@ class Host{
   if(!S.code)body=`<section class="panel" style="max-width:480px;margin:auto"><h2>${this.flash?'Hov!':'Opretter spillet …'}</h2><p>${esc(this.flash||'Et øjeblik.')}</p></section>`;
   else if(S.phase==='end')body=`<section class="panel" style="max-width:520px;margin:auto"><h2>Spillet er afsluttet</h2>${this.results()}<button data-a="new">Start et nyt spil</button></section>`;
   else body=this.helpBar()+(S.phase==='lobby'?this.lobby():this.board());
-  r.innerHTML=head+`<div class="bd">${body}</div>`;r.scrollTop=sy}
+  r.innerHTML=head+`<div class="bd">${body}</div>`;r.scrollTop=sy;
+  const me=this.meId(),mt=me&&P(me).team&&TM(P(me).team);if(mt){if(mt.ev&&this.lastEvN&&mt.ev.n!==this.lastEvN&&!muted){const k=mt.ev.k;(SND[k==='go'||k==='start'?'':k==='won'?'win':k]||(()=>{}))()}this.lastEvN=mt.ev&&mt.ev.n;this.L.pileN=mt.pile.length}}
  helpBar(){const h=Object.entries(S.help).filter(([id])=>P(id));if(!h.length)return'';
   return `<div class="alert" style="margin-bottom:14px" role="alert"><b>🙋 Brug for hjælp:</b> ${h.map(([id,t])=>`<span class="chip">${esc(nm(id))} <span class="mut small">${esc(t)}</span><button class="sec sm" data-a="helpok" data-id="${id}">Klaret</button></span>`).join(' ')}</div>`}
  teamSelect(p){const o=S.teams.map(t=>`<option value="${t.id}" ${p.team===t.id?'selected':''}>Hold ${t.no}</option>`).join('');return `<select data-a="move" data-id="${p.id}" aria-label="Hold for ${esc(p.name)}"><option value="">Intet hold</option>${o}</select>`}
@@ -323,38 +337,43 @@ class Host{
   const teams=S.teams.map(t=>`<div class="team"><h3>Hold ${t.no} <span class="tg ${teamErr(t)?'lost':'play'}">${t.members.length} spillere</span></h3>${t.members.length?t.members.map(id=>`<div class="tm"><span>${esc(nm(id))}</span>${this.teamSelect(P(id))}</div>`).join(''):'<p class="mut small">Tomt hold</p>'}${teamErr(t)&&t.members.length?`<p class="err small">Holdet ${teamErr(t)}.</p>`:''}${t.members.length?`<p class="mut small">${CFG[t.members.length]?`Level 1–${CFG[t.members.length].max} · ${CFG[t.members.length].lives} liv · 1 kastestjerne`:''}</p>`:''}</div>`).join('');
   const loose=S.players.filter(p=>!p.team);
   return `<div class="grid two"><section class="panel grid"><div class="share">${qr?`<div class="qr">${qr}</div>`:''}<div><p class="mut">Eleverne går ind på <b>${esc(location.host)}</b> og skriver koden:</p><div class="code">${esc(S.code)}</div><p class="small mut">Eller scanner QR-koden.</p></div></div>
-   <div><h3>Hold</h3><div class="row" style="margin-bottom:12px"><label style="display:flex;gap:8px;align-items:center">Spillere pr. hold <select data-a="size">${[2,3,4].map(n=>`<option ${S.size===n?'selected':''}>${n}</option>`).join('')}</select></label><button class="sec sm" data-a="shuffle">🔀 Bland holdene</button><button class="sec sm" data-a="newteam">＋ Nyt hold</button><button class="sec sm" data-a="bot">🤖 Tilføj testspiller</button></div>
+   <div><h3>Hold</h3><div class="row" style="margin-bottom:12px"><label style="display:flex;gap:8px;align-items:center">Spillere pr. hold <select data-a="size">${[2,3,4].map(n=>`<option ${S.size===n?'selected':''}>${n}</option>`).join('')}</select></label><button class="sec sm" data-a="shuffle">🔀 Bland holdene</button><button class="sec sm" data-a="newteam">＋ Nyt hold</button><button class="sec sm" data-a="bot">🤖 Tilføj testspiller</button>${this.meId()?'':'<button class="sec sm" data-a="join">🙋 Spil selv med</button>'}</div>
    ${S.players.length?`<div class="teams">${teams}</div>`:'<p class="mut">Venter på elever …</p>'}
    ${loose.length?`<p style="margin-top:10px"><b>Ikke på et hold:</b></p>${loose.map(p=>`<div class="tm"><span>${esc(p.name)}</span>${this.teamSelect(p)}</div>`).join('')}`:''}</div>
    <p class="err">${S.players.length?esc(err):''}</p><button class="big" data-a="start" ${err?'disabled':''}>Start spillet for alle hold</button></section>
-   <section class="panel"><h3>Spillere (${S.players.length})</h3>${S.players.length?`<table>${S.players.map(p=>`<tr><td>${p.bot?'🤖 ':''}${esc(p.name)}</td><td style="text-align:right"><button class="sec sm" data-a="kick" data-id="${p.id}" aria-label="Fjern ${esc(p.name)}">Fjern</button></td></tr>`).join('')}</table>`:'<p class="mut">Ingen endnu.</p>'}
+   <section class="panel"><h3>Spillere (${S.players.length})</h3>${S.players.length?`<table>${S.players.map(p=>`<tr><td>${p.bot?'🤖 ':p.teacher?'🧑‍🏫 ':''}${esc(p.name)}</td><td style="text-align:right"><button class="sec sm" data-a="kick" data-id="${p.id}" aria-label="Fjern ${esc(p.name)}">Fjern</button></td></tr>`).join('')}</table>`:'<p class="mut">Ingen endnu.</p>'}
    <h3 style="margin-top:18px">Sådan spilles det</h3><ul class="rules mut">${RULES.map(r=>`<li>${esc(r)}</li>`).join('')}</ul></section></div>`}
  board(){const st={concentrate:'Koncentration',play:'Spiller',levelwon:'Level klaret',won:'Vundet!',lost:'Tabt',idle:'Venter'};
-  const teams=S.teams.map(t=>{const top=t.pile.length?t.pile[t.pile.length-1].v:null;
-   return `<div class="team"><h3>Hold ${t.no}${t.blind?' · blind':''} <span class="tg ${t.status==='lost'?'lost':t.status==='won'?'won':'play'}">${st[t.status]||t.status}</span></h3>
-   ${t.status==='idle'?`<p class="err small">Holdet ${esc(teamErr(t)||'venter')}.</p>`:`<div class="row small"><b style="font:700 20px Oswald;color:var(--gold)">Level ${t.level}/${t.max}</b><span>❤️ ${t.lives}</span><span>⭐ ${t.stars}</span><span class="mut">Bunke: ${t.blind?t.pile.length+' kort (skjult)':top??'–'}</span>${t.blind?`<span class="mut">Blind klaret: ${t.blindDone}</span>`:''}</div>`}
-   ${t.members.map(id=>{const h=t.hands[id]||[];return `<div class="tm"><span>${P(id)&&P(id).bot?'🤖 ':''}${esc(nm(id))} ${t.ready[id]?'✋':''}</span><span class="cards">${this.showHands?h.map(v=>`<span>${v}</span>`).join(''):`<span class="mut" style="background:none;color:var(--mut)">${h.length} kort</span>`}</span>${this.teamSelect(P(id))}</div>`}).join('')}
+  const me=this.meId(),myT=me&&P(me).team&&TM(P(me).team);
+  const teams=S.teams.map(t=>{const top=t.pile.length?t.pile[t.pile.length-1].v:null,hide=!this.showHands||t===myT;
+   const pile=t.status==='idle'?'':t.reveal&&['levelwon','lost','won'].includes(t.status)?`<div class="under" style="max-width:none">${t.reveal.map(v=>card(v)).join('')}</div>`:t.blind?(t.pile.length?`<div class="back" style="--w:62px"></div><span class="small mut">${t.pile.length} skjult</span>`:'<div class="slot" style="--w:62px">Tom</div>'):top?`${card(top,'pv')}${t.pile.length>1?`<div class="under" style="max-width:150px">${t.pile.slice(-7,-1).map(x=>card(x.v)).join('')}</div>`:''}`:'<div class="slot" style="--w:62px">Tom</div>';
+   return `<div class="team ${t===myT?'mine':''}"><h3>Hold ${t.no}${t.blind?' · blind':''}${t===myT?' · dit hold':''} <span class="tg ${t.status==='lost'?'lost':t.status==='won'?'won':'play'}">${st[t.status]||t.status}</span></h3>
+   ${t.status==='idle'?`<p class="err small">Holdet ${esc(teamErr(t)||'venter')}.</p>`:`<div class="pvtop"><img src="${K}niveau${Math.min(12,t.level)}.jpg" alt="Level ${t.level}" class="pvlvl"><div><b style="font:700 20px Oswald;color:var(--gold)">Level ${t.level}/${t.max}</b><div class="pvtok">${Array.from({length:t.lives},()=>`<img src="${K}liv.jpg" alt="">`).join('')||'<span class="mut small">0 liv</span>'}<span style="width:6px"></span>${Array.from({length:t.stars},()=>`<img src="${K}stjerne.jpg" alt="">`).join('')}</div><span class="small mut">${t.lives} liv · ${t.stars} kastestjerne${t.stars===1?'':'r'}${t.blind?` · blind klaret: ${t.blindDone}`:''}</span></div></div>
+   <div class="pvtable"><div class="pvpile">${pile}</div>${t.disc.length&&!t.reveal?`<div class="pvpile"><span class="small mut">Lagt væk</span><div class="under" style="max-width:120px;opacity:.75">${t.disc.map(d=>card(d.v)).join('')}</div></div>`:''}</div>`}
+   ${t.members.map(id=>{const h=t.hands[id]||[],q=P(id);return `<div class="tm"><span>${q&&q.bot?'🤖 ':q&&q.teacher?'🧑‍🏫 ':''}${esc(nm(id))} ${t.ready[id]?'<span title="Klar">✋</span>':''}</span><span class="pvhand">${hide?backs(h.length,14):h.map(v=>card(v)).join('')}</span>${this.teamSelect(q)}</div>`}).join('')}
    ${t.ev?`<p class="small ${t.ev.k==='bad'||t.ev.k==='lost'?'err':'mut'}" style="margin:0">${esc(t.ev.txt)}</p>`:''}
    <div class="row"><button class="sec sm" data-a="restart" data-id="${t.id}" ${teamErr(t)?'disabled':''}>↺ Start holdet forfra</button>${t.status==='won'&&!t.blind?`<button class="sm" data-a="blind" data-id="${t.id}">Blind mode</button>`:''}</div></div>`}).join('');
+  const mine=myT&&myT.status!=='idle'?`<section data-my="1"><h2 style="text-align:center">Dit bord – Hold ${myT.no}</h2>${stuHTML(this.model(me),this.L,true)}</section>`:me&&!myT?'<p class="alert">Du er med i spillet, men ikke på et hold endnu. Vælg et hold ud for dit navn.</p>':'';
   const loose=S.players.filter(p=>!p.team);
-  return `<div class="grid"><div class="row" style="justify-content:space-between"><div class="row"><button class="sec sm" data-a="hands" aria-pressed="${this.showHands}">${this.showHands?'🙈 Skjul elevernes kort':'👁 Vis elevernes kort'}</button><button class="sec sm" data-a="bot">🤖 Tilføj testspiller</button><button class="sec sm" data-a="newteam">＋ Nyt hold</button><button class="sec sm" data-a="lobby">Ny holdinddeling</button></div><button class="sec sm" data-a="end">Afslut spillet</button></div>
-   ${this.showHands?'<p class="small mut" style="margin:0">Pas på, hvis du deler skærm – eleverne kan se kortene.</p>':''}
+  return `<div class="grid"><div class="row" style="justify-content:space-between"><div class="row"><button class="sec sm" data-a="hands" aria-pressed="${this.showHands}">${this.showHands?'🙈 Skjul elevernes kort':'👁 Vis elevernes kort'}</button><button class="sec sm" data-a="bot">🤖 Tilføj testspiller</button>${this.meId()?'':'<button class="sec sm" data-a="join">🙋 Spil selv med</button>'}<button class="sec sm" data-a="newteam">＋ Nyt hold</button><button class="sec sm" data-a="lobby">Ny holdinddeling</button></div><button class="sec sm" data-a="end">Afslut spillet</button></div>
+   ${this.showHands?`<p class="small mut" style="margin:0">Pas på, hvis du deler skærm – eleverne kan se kortene.${myT?' Kortene på dit eget hold er skjult, så du ikke snyder.':''}</p>`:''}
    ${loose.length?`<div class="alert"><b>Nye eller ledige spillere:</b> ${loose.map(p=>`<span class="tm" style="display:inline-flex;gap:6px;border:0">${esc(p.name)} ${this.teamSelect(p)}</span>`).join(' ')}<p class="small mut" style="margin:4px 0 0">Når du sætter en spiller på et hold, starter holdet forfra.</p></div>`:''}
-   <div class="teams">${teams}</div>
+   ${mine}
+   <h2 style="margin:6px 0 0">Live fra holdene</h2><div class="teams">${teams}</div>
    <div class="grid two"><section class="panel">${this.results()}</section><section class="panel"><h3>Hændelser</h3><div class="log">${S.log.map(l=>`<div>${esc(l)}</div>`).join('')}</div></section></div></div>`}
  results(){const rows=S.teams.filter(t=>t.max).map(t=>`<tr><td>Hold ${t.no}</td><td>${esc(t.members.map(nm).join(', '))}</td><td>${t.best>=t.max?'Alle '+t.max+' ✔':t.best?'Level '+t.best:'–'}</td><td>${t.blind||t.blindDone?t.blindDone:''}</td></tr>`).join('');
   return rows?`<h3>Hvor langt er holdene nået?</h3><table><tr><th>Hold</th><th>Spillere</th><th>Klaret til</th><th>Blind</th></tr>${rows}</table>`:''}
 }
 
 /* ---------- ELEV ---------- */
-function stuHTML(you,L){const t=you.team;
+function stuHTML(you,L,host){const t=you.team;
  const helpBtn=`<button class="sec sm ${you.help?'helpb':''}" data-help="${you.help?0:1}">${you.help?'🙋 Læreren er kaldt – tryk for at fortryde':'🙋 Jeg har brug for hjælp'}</button>`;
  const rules=`<details class="panel" data-rules="1" ${(L.rules??!(t&&t.status!=='lobby'))?'open':''}><summary style="cursor:pointer;font-weight:800">Sådan spiller man</summary><ul class="rules">${RULES.map(r=>`<li>${esc(r)}</li>`).join('')}</ul><button class="sec sm" data-say="rules">🔊 Læs reglerne op</button></details>`;
  const tools=`<div class="row" style="justify-content:space-between;margin-top:14px">${helpBtn}<button class="sec sm" data-mute="1">${muted?'🔇 Lyd fra':'🔊 Lyd til'}</button></div>`;
  if(!t||t.status==='lobby')return `<div class="grid" style="max-width:640px;margin:auto"><section class="panel big-msg"><img src="${K}bagside.jpg" alt="" style="width:110px"><h2>Hej ${esc(you.name)}!</h2>${t?`<p>Du er på <b>Hold ${t.no}</b> sammen med ${esc(list(t.mates.filter(m=>!m.me).map(m=>m.name)))||'…'}.</p>`:'<p>Læreren sætter dig på et hold om lidt.</p>'}<p class="mut">${you.phase==='play'?'De andre er gået i gang. Vent på, at læreren giver dig et hold.':'Vent på, at læreren starter spillet.'}</p></section>${rules}${tools}</div>`;
  const canStar=t.stars>0&&!t.star&&(t.status==='play'||t.status==='concentrate')&&you.hand.length;
  const status=`<div class="status"><div class="lvl"><img src="${K}niveau${Math.min(12,t.level)}.jpg" alt="Level ${t.level}"><div><b>Level ${t.level}</b><span class="mut small">af ${t.max}${t.blind?' · <span style="color:var(--blue)">blind mode</span>':''}</span></div></div>
-  <div class="tokens"><div class="tok"><span>Liv</span>${Array.from({length:Math.max(t.lives,1)},(_,i)=>`<img src="${K}liv.jpg" alt="" class="${i<t.lives?'':'gone'}">`).join('')}<span class="sr" style="position:absolute;left:-9999px">${t.lives} liv</span></div><div class="tok"><span>Kastestjerner</span>${t.stars?(canStar?`<button class="starbtn" data-star="1" title="Klik for at foreslå en kastestjerne" aria-label="Foreslå en kastestjerne">${Array.from({length:t.stars},()=>`<img src="${K}stjerne.jpg" alt="">`).join('')}</button>`:Array.from({length:t.stars},()=>`<img src="${K}stjerne.jpg" alt="">`).join('')):'<span>0</span>'}<span style="position:absolute;left:-9999px">${t.stars} kastestjerner</span></div></div></div>`;
+  <div class="tokens"><div class="tok"><span>Liv</span>${Array.from({length:Math.max(t.lives,1)},(_,i)=>`<img src="${K}liv.jpg" alt="" class="${i<t.lives?'':'gone'}">`).join('')}<span class="sr" style="position:absolute;left:-9999px">${t.lives} liv</span></div><div class="tok"><span>Kastestjerner</span>${t.stars?Array.from({length:t.stars},()=>`<img src="${K}stjerne.jpg" alt="">`).join(''):'<span>0</span>'}<span style="position:absolute;left:-9999px">${t.stars} kastestjerner</span></div></div></div>`;
  const mates=`<div class="mates">${t.mates.map(m=>`<div class="mate ${m.me?'me':''} ${m.ready?'rdy':''}"><span class="nm">${esc(m.name)}${m.me?' (dig)':''}</span><div class="mini">${backs(m.n,17)}</div><span class="small mut">${m.n} kort ${m.ready?'· ✋ klar':''}</span></div>`).join('')}</div>`;
  const fresh=L.pileN!==t.pileN&&t.pileN>(L.pileN||0);
  let center;
@@ -365,17 +384,19 @@ function stuHTML(you,L){const t=you.team;
  const evc=t.ev?{bad:'bad',lost:'bad',win:'good',won:'good',stop:'stop',star:'stop'}[t.ev.k]||'':'';
  const evl=t.ev&&!t.star?`<p class="ev ${evc}" aria-live="polite">${esc(t.ev.txt)}</p>`:'';
  const h=you.hand,canPlay=t.status==='play'&&!t.star&&h.length;
- const hand=`<div class="hand" aria-label="Dine kort">${h.length?h.map((v,i)=>i===0&&canPlay?`<button class="ncb" data-play="${v}" aria-label="Læg ${v}">${card(v,'pulse')}</button>`:`<div class="${i?'dim':''}" title="${i?'Du skal altid lægge dit laveste kort først':''}">${card(v)}</div>`).join(''):`<p class="mut">${t.status==='play'||t.status==='concentrate'?'Du har ikke flere kort. Vent på de andre.':''}</p>`}</div>`;
+ const vote=t.star&&!t.star.mine;
+ const starCard=t.stars&&h.length&&!['levelwon','won','lost'].includes(t.status)?`<div class="starwrap">${canStar||vote?`<button class="ncb starcard" ${vote?'data-vote="1"':'data-star="1"'} aria-label="${vote?'Sig ja til kastestjernen':'Brug en kastestjerne'}">`:'<div class="starcard">'}<img src="${K}stjerne.jpg" alt="Kastestjerne" class="nc ${canStar||vote?'pulse':'dim'}"><span class="cnt">×${t.stars}</span>${canStar||vote?'</button>':'</div>'}<span class="small mut">Kastestjerne</span></div>`:'';
+ const hand=`<div class="hand" aria-label="Dine kort">${h.length?h.map((v,i)=>i===0&&canPlay?`<button class="ncb" data-play="${v}" aria-label="Læg ${v}">${card(v,'pulse')}</button>`:`<div class="${i?'dim':''}" title="${i?'Du skal altid lægge dit laveste kort først':''}">${card(v)}</div>`).join(''):`<p class="mut">${t.status==='play'||t.status==='concentrate'?'Du har ikke flere kort. Vent på de andre.':''}</p>`}${starCard}</div>`;
  let acts='';
  if(t.star)acts=`<div class="vote"><img src="${K}stjerne.jpg" alt="" style="width:70px;border-radius:7px;box-shadow:0 4px 14px #000a"><b>${esc(t.star.by)} foreslår en kastestjerne.</b><span class="small">Så lægger alle deres laveste kort frem med tallet opad.</span>${t.star.mine?`<span class="mut">Du har sagt ja. Venter på ${esc(list(t.star.waiting))} …</span>`:`<div class="row"><button data-vote="1">👍 Ja, brug den</button><button class="sec" data-vote="0">👎 Nej</button></div>`}</div>`;
  else if(t.status==='concentrate'){const me=t.mates.find(m=>m.me);acts=me&&me.ready?`<p class="mut" style="text-align:center">✋ Du er klar. Venter på ${esc(list(t.mates.filter(m=>!m.ready&&!m.me).map(m=>m.name)))} …</p>`:`<div class="acts"><button class="big" data-ready="1">✋ Jeg er klar</button></div><p class="small mut" style="text-align:center">Kig på dine kort, træk vejret og mærk efter. Spillet starter, når alle er klar.</p>`}
- else if(t.status==='play')acts=`<div class="acts"><button class="sec" data-stop="1">✋ Stop</button></div>${canStar?'<p class="small mut" style="text-align:center;margin:0">Klik på kastestjernen øverst, hvis du vil foreslå den.</p>':''}`;
+ else if(t.status==='play')acts=`<div class="acts"><button class="sec" data-stop="1">✋ Stop</button></div>${canStar?'<p class="small mut" style="text-align:center;margin:0">Vil du foreslå en kastestjerne? Klik på kastestjerne-kortet ved dine kort.</p>':''}`;
  else if(t.status==='levelwon'){const r={liv:'I får et ekstra liv!',stjerne:'I får en ekstra kastestjerne!','maks-liv':'I har allerede 5 liv, så I får ikke flere.','maks-stjerne':'I har allerede 3 kastestjerner, så I får ikke flere.'}[t.reward]||'';
   acts=`<div class="big-msg"><img src="${K}niveau${Math.min(12,t.level)}.jpg" alt="Level ${t.level}"><h2>${t.ev&&t.ev.k==='bad'?'Videre!':`Level ${t.level} klaret! 🎉`}</h2>${r?`<p>${t.reward==='liv'?`<img src="${K}liv.jpg" alt="" style="width:40px;vertical-align:middle"> `:t.reward==='stjerne'?`<img src="${K}stjerne.jpg" alt="" style="width:40px;vertical-align:middle"> `:''}${r}</p>`:''}<p class="mut">Næste level begynder om lidt …</p></div>`}
  else if(t.status==='won')acts=`<div class="big-msg"><img src="${K}bagside.jpg" alt=""><h2>${t.blind?'Ét sind! 🧠':'I har vundet! 🎉'}</h2><p>${t.blind?`I klarede alle ${t.max} levels i blind mode.`:`I klarede alle ${t.max} levels sammen – uden at sige et ord.`}</p>${t.blind?'<button data-retry="1">Spil igen</button>':`<p class="mut">Ny udfordring: I blind mode lægges kortene med bagsiden opad og vendes først til sidst. I starter på level 1 med de liv og stjerner, I har tilbage.</p><div class="row"><button data-blind="1">Prøv blind mode</button><button class="sec" data-retry="1">Spil forfra</button></div>`}</div>`;
  else if(t.status==='idle')acts=`<p class="mut" style="text-align:center">Holdet venter på, at læreren sætter flere spillere på.</p>`;
  else if(t.status==='lost')acts=`<div class="big-msg"><h2>Spillet er slut</h2><p>${t.blind?`I klarede ${t.blindDone} level${t.blindDone===1?'':'s'} i blind mode – flot!`:`I nåede til level ${t.level}. Godt kæmpet!`}</p><p class="mut">Hvad kan I gøre anderledes næste gang? Snak om det bagefter – ikke under spillet.</p><button data-retry="1">Prøv igen fra level 1</button></div>`;
- return `<div class="grid" style="max-width:900px;margin:auto"><section class="table">${status}${mates}<div class="center">${center}</div><div><p class="small mut" style="text-align:center;margin:0">${canPlay?'Dine kort – klik på dit laveste kort for at lægge det':'Dine kort – kun du kan se dem'}</p>${hand}</div>${evl}${acts}</section>${rules}${tools}</div>`}
+ return `<div class="grid" style="max-width:900px;margin:auto"><section class="table">${status}${mates}<div class="center">${center}</div><div><p class="small mut" style="text-align:center;margin:0">${canPlay?'Dine kort – klik på dit laveste kort for at lægge det':'Dine kort – kun du kan se dem'}</p>${hand}</div>${evl}${acts}</section>${host?'':rules+tools}</div>`}
 
 class Student{
  constructor(root,o={}){this.root=root;this.demo=!!o.demo;this.L={};this.you=null;this.err='';this.code='';this.prefill=o.code||'';this.pre=o.name||'';
