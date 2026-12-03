@@ -423,15 +423,18 @@ class Dice{
   if(window.THREE&&DIE3D)this.init3D();else{this.up3=()=>{if(this.dead)return;if(this.busy||this.hold){setTimeout(this.up3,400);return}this.init3D();this.draw()};document.addEventListener('die3d',this.up3,{once:true})}
   this.ro=new ResizeObserver(()=>{if(!this.placed){this.center();this.placed=true}this.clamp();if(this.G)this.size3d();this.draw()});this.ro.observe(tray)}
  destroy(){this.dead=true;clearInterval(this.rat);cancelAnimationFrame(this.raf);this.ro.disconnect();if(this.up3)document.removeEventListener('die3d',this.up3);if(this.G){this.G.r.dispose();try{this.G.r.forceContextLoss()}catch(e){}}}
- init3D(){try{const T=THREE,tray=this.t;tray.querySelectorAll('.dsh,.dpos').forEach(e=>e.remove());
-  const cv=document.createElement('canvas');cv.className='d3';tray.prepend(cv);
-  const r=new T.WebGLRenderer({canvas:cv,alpha:true,antialias:true});r.setPixelRatio(Math.min(2,window.devicePixelRatio||1));r.outputEncoding=T.sRGBEncoding;r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;
+ init3D(){let cv=null;try{const T=THREE,tray=this.t;
+  cv=document.createElement('canvas');cv.className='d3';
+  const r=new T.WebGLRenderer({canvas:cv,alpha:true,antialias:true});if(!r.getContext())throw new Error('no webgl');
+  tray.querySelectorAll('.dsh,.dpos').forEach(e=>e.style.display='none');tray.prepend(cv);
+  cv.addEventListener('webglcontextlost',e=>{e.preventDefault();this.to2D()},{once:true});r.setPixelRatio(Math.min(2,window.devicePixelRatio||1));r.outputEncoding=T.sRGBEncoding;r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;
   const sc=new T.Scene(),cam=new T.PerspectiveCamera(28,1,10,6000);
   sc.add(new T.HemisphereLight(0xfff8ee,0x2a5a46,.85));
   const sun=new T.DirectionalLight(0xffffff,.95);sun.position.set(-260,700,-200);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-500,right:500,top:500,bottom:-500,near:10,far:2000});sun.shadow.bias=-.0005;sc.add(sun,sun.target);
   const fl=new T.Mesh(new T.PlaneGeometry(5000,5000),new T.ShadowMaterial({opacity:.4}));fl.rotation.x=-Math.PI/2;fl.receiveShadow=true;sc.add(fl);
   const die=DIE3D.clone(true);die.traverse(o=>{if(o.isMesh)o.castShadow=true});const g=new T.Group();g.add(die);g.scale.setScalar(this.S/2);sc.add(g);
-  this.q=new T.Quaternion().setFromEuler(new T.Euler(-.5,.7,.25));this.G={T,r,sc,cam,g};this.size3d()}catch(e){this.G=null}}
+  this.q=new T.Quaternion().setFromEuler(new T.Euler(-.5,.7,.25));this.G={T,r,sc,cam,g};this.size3d()}catch(e){this.G=null;if(cv)cv.remove();this.t.querySelectorAll('.dsh,.dpos').forEach(x=>x.style.display='')}}
+ to2D(){if(!this.G)return;try{this.G.r.dispose()}catch(e){}const cv=this.t.querySelector('canvas.d3');if(cv)cv.remove();this.G=null;this.t.querySelectorAll('.dsh,.dpos').forEach(x=>x.style.display='');this.cube.style.transition='none';this.lift=0;this.draw()}
  size3d(){const{W,H}=this.dims();if(!W||!H)return;const{r,cam}=this.G;r.setSize(W,H,false);cam.aspect=W/H;const D=(H/2)/Math.tan(cam.fov*Math.PI/360);cam.position.set(0,D,0);cam.up.set(0,0,-1);cam.lookAt(0,0,0);cam.updateProjectionMatrix()}
  spin(ax,ay,az,ang){const T=this.G.T;this.q.premultiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(ax,ay,az).normalize(),ang))}
  dims(){return{W:this.t.clientWidth,H:this.t.clientHeight}}
@@ -493,7 +496,7 @@ class Host{
  tCan(){const d=this.tDie();return this.live()&&!!d&&!this.s.pending.teacher&&d.id+':'+d.at!==this.thrown}
  tRoll(v){if(v===6)sfx.six();const d=this.tDie();if(d&&this.tCan()){this.thrown=d.id+':'+d.at;this.roll('teacher',d.id,v)}this.updTTurn()}
  updTTurn(){const tray=$(this.root,'.tray');if(!tray)return;const can=this.tCan(),busy=this.dice&&this.dice.busy,d=this.tDie(),tok=d?d.id+':'+d.at:'';if(tok&&tok!==this.tTok&&can)sfx.turn();this.tTok=tok;
-  tray.classList.toggle('myturn',can);tray.classList.toggle('off',!can&&!busy);const tc=$(this.root,'.tchip');setH(tc,`<span class="mychip">${dieIcon()} Din tur!</span>`);tc.classList.toggle('hidden',!can);
+  tray.classList.toggle('myturn',can);tray.classList.toggle('off',!can&&!busy);const hold=this.s.dice.filter(x=>x.holder!=='teacher').map(x=>this.P(x.holder)).filter(Boolean),w=$(tray,'.wait');if(w)setH(w,!can&&!busy&&!this.s.pending.teacher&&this.live()?`<span class="holders big">${hold.map(p=>`<span class="hp">${avHTML(p,46)}<small>${esc(this.disp(p))}</small></span>`).join('')}</span>`:'');const tc=$(this.root,'.tchip');setH(tc,`<span class="mychip">${dieIcon()} Din tur!</span>`);tc.classList.toggle('hidden',!can);
   setH($(this.root,'.tturn .pickw'),this.s.pending.teacher?'<div class="pickban">Vælg en pakke!</div>':'');$(this.root,'.tturn [data-act=quick]').disabled=!can}
  fit(){const d=this.draft;d.count=Math.max(1,Math.min(40,Math.round(+d.count)||1));while(d.gifts.length<d.count)d.gifts.push({name:'',img:'',look:randLook()});d.gifts.length=d.count}
  live(){return this.s.phase==='middle'||this.s.phase==='steal'}
