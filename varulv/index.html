@@ -125,7 +125,7 @@ const SUG={
  questions:['Hvad lavede du i nat?','Hørte nogen noget mærkeligt i nat? 👀','Hvorfor er du så stille, ___?','Hvad er dit arbejde i Asgård, ___?','Hvem stoler du mest på?','Hvorfor svarer du så hurtigt? 🤨'],
  ting:['Jeg synes, ___ virker mistænkelig 🤨','Det var ikke mig! Jeg sov hele natten 😴','Hvem har ikke sagt noget endnu?','Lad os stemme på ___','Jeg stoler på ___ 👍','Hvorfor forsvarer du ___?','Jeg har en mistanke, men jeg siger den ikke endnu 🤫']};
 SUG.dawn=SUG.ting;SUG.dawn1=SUG.intro;
-function sugRow(step,name){const L=SUG[step];if(!L)return'';return `<div style="margin-top:10px"><p class="small mut" style="margin-bottom:6px">Forslag – tryk for at bruge et, og ret det, før du sender:</p><div class="chips">${L.map(t=>{const x=t.replace('%n',name||'');return `<button type="button" class="sec sm" data-sug="${esc(x)}" style="text-align:left">${esc(x)}</button>`}).join('')}</div></div>`}
+function sugRow(step,name,St,pub,you){const L=SUG[step];if(!L)return'';if(St&&St.sugT)return `<div style="margin-top:10px"><p class="small" style="margin-bottom:6px"><b>Hvem mener du?</b> ${esc(St.sugT.replace('___','…'))}</p><div class="chips">${pub.players.filter(p=>p.alive&&p.id!==you.id).map(p=>`<button type="button" class="sec sm" data-sugname="${esc(p.name)}">${esc(p.name)}</button>`).join('')}<button type="button" class="sec sm" data-sugname="">Annullér</button></div></div>`;return `<div style="margin-top:10px"><p class="small mut" style="margin-bottom:6px">Forslag – tryk for at bruge et, og ret det, før du sender:</p><div class="chips">${L.map(t=>{const x=t.replace('%n',name||'');return `<button type="button" class="sec sm" data-sug="${esc(x)}" style="text-align:left">${esc(x)}</button>`}).join('')}</div></div>`}
 const BOTN=['Asta','Bjørn','Freya','Gorm','Halfdan','Ingrid','Liv','Magnus','Rune','Sigrid','Tove','Ulf','Yrsa','Erik','Saga','Knud','Dagmar','Toke','Hilde','Sven','Gyda','Orm'];
 
 /* ---------- oplæsning ---------- */
@@ -424,7 +424,8 @@ class Host{
   S.chat.push({f:'Skjalden',sk:1,t:t.slice(0,300)});this.broadcast()}
  click(e){const tg=e.target.closest('[data-tinfo]');if(tg){this.modal=tg.dataset.tinfo;return this.render()}if(e.target.classList.contains('modal')){this.modal=null;return this.render()}
   const b=e.target.closest('button');if(!b||(b.type==='submit'&&b.form))return;
-  if(emoClick(b,this.root,this.emoOpen))return;
+  if(this.view!=='skjald'){const sc=sugClick(b,this.root,this.pv);if(sc){if(sc!==true){this.render();if(sc==='focus')afterSug(this.root,this.pv)}return}}
+  if(emoClick(b,this.root,this.view!=='skjald'?(this.pv.emo=this.pv.emo||{}):this.emoOpen))return;
   if(b.dataset.info){this.modal=b.dataset.info;return this.render()}if(b.dataset.close){this.modal=null;return this.render()}
   if(b.dataset.say){speak(b.dataset.say==='info'?`${ROLES[this.modal].n}. ${ROLES[this.modal].d}`:this.view!=='skjald'&&b.dataset.say==='card'?(()=>{const p=P(this.view);return `Du er ${rn(p.believed)}. ${ROLES[p.believed].d}`})():ST[step()].nar(),this.root);return}
   if(this.view!=='skjald'&&P(this.view)&&!b.dataset.v){const m=stuClick(b,this.pv,this.model(this.view));if(m)this.onPriv(this.view,{...m,from:'stu',sk:key()});return this.render()}
@@ -444,10 +445,13 @@ function modalBox(r){const R=ROLES[r];if(!R)return'';return `<div class="modal" 
  <p class="small mut">${R.bonus?'Bonuskort – altid med':`${R.team==='ulv'?'<span class="tag ulv">Varulvenes hold</span>':'<span class="tag">Asernes hold</span>'} · min. ${R.min} spillere`}</p><p>${R.d}</p><div class="row">${sayBtn('info')}<button class="sec" data-close="1">Luk</button></div><span class="sayErr small mut"></span></div></div></div>`}
 function mimerBox(){return `<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:10px 0"><button class="imgbtn" data-info="mimer" style="width:130px" aria-label="Forklaring: Mimers Hoved"><img src="${IMG('mimer')}" alt="Mimers Hoved" style="width:130px;border-radius:10px;border:3px solid #f3ead9"></button><p style="flex:1;min-width:180px;margin:0">Bæreren af Mimers Hoved har <b>to stemmer</b> i alle afstemninger. Dør bæreren, går hovedet videre til næste spiller.</p></div>`}
 function chatBox(list,id,canWrite,title,emoOpen){return `<div><h3>${title}</h3><div class="chat">${list.map(m=>`<p class="${m.sk?'sk':''}"><b>${esc(m.f)}:</b> ${esc(m.t)}</p>`).join('')||'<p class="mut">Ingen beskeder endnu.</p>'}</div>
- ${canWrite?`<form class="row" style="margin-top:8px" data-chat="${id}"><button type="button" class="sec emo-t" data-emo="${id}" aria-label="Vælg emoji" aria-expanded="${!!emoOpen[id]}">😊</button><input id="${id}In" autocomplete="off" maxlength="300" placeholder="Skriv en besked…" aria-label="Besked"><button>Send</button></form>
+ ${canWrite?`<form class="row" style="margin-top:8px" data-chat="${id}"><button type="button" class="sec emo-t" data-emo="${id}" aria-label="Vælg emoji" aria-expanded="${!!emoOpen[id]}">😊</button><input id="${id}In" value="${id==='day'&&emoOpen.__draft?esc(emoOpen.__draft):''}" autocomplete="off" maxlength="300" placeholder="Skriv en besked…" aria-label="Besked"><button>Send</button></form>
  <div class="emo" data-emobox="${id}" ${emoOpen[id]?'':'hidden'}>${EMO.map(e=>`<button type="button" data-addemo="${id}" aria-label="${e}">${e}</button>`).join('')}</div>`:''}</div>`}
-function emoClick(b,root,open){if(b.dataset.sug){const i=root.querySelector('#dayIn');if(!i)return true;const t=b.dataset.sug;i.value=t;i.focus();const k=t.indexOf('___');if(k>=0)i.setSelectionRange(k,k+3);else i.setSelectionRange(t.length,t.length);return true}
- if(b.dataset.emo){const id=b.dataset.emo,o=!open[id];open[id]=o;const box=root.querySelector(`[data-emobox="${id}"]`);if(box)box.hidden=!o;b.setAttribute('aria-expanded',o);return true}
+function sugClick(b,root,L){/* returnerer true, hvis klikket er håndteret; L.render() kaldes af den, der ejer skærmen */
+ if(b.dataset.sug!==undefined){const t=b.dataset.sug;if(t.includes('___')){L.sugT=t;return 'render'}const i=root.querySelector('#dayIn');if(i){i.value=t;i.focus();i.setSelectionRange(t.length,t.length)}return true}
+ if(b.dataset.sugname!==undefined){const t=L.sugT;L.sugT=null;if(t&&b.dataset.sugname){(L.emo=L.emo||{}).__draft=t.replace('___',b.dataset.sugname)}return 'focus'}return false}
+function afterSug(root,L){const i=root.querySelector('#dayIn');if(L.emo)delete L.emo.__draft;if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}}
+function emoClick(b,root,open){if(b.dataset.emo){const id=b.dataset.emo,o=!open[id];open[id]=o;const box=root.querySelector(`[data-emobox="${id}"]`);if(box)box.hidden=!o;b.setAttribute('aria-expanded',o);return true}
  if(b.dataset.addemo){const i=root.querySelector('#'+b.dataset.addemo+'In');if(!i)return true;const a=i.selectionStart??i.value.length,z=i.selectionEnd??a;i.value=i.value.slice(0,a)+b.textContent+i.value.slice(z);i.focus();const c=a+b.textContent.length;i.setSelectionRange(c,c);return true}return false}
 function endBox(w,ps){const t={aser:'Aserne vinder! Alle varulve er døde, og Ragnarok er afværget.',ulve:'Varulvene vinder! Ragnarok er kommet over Asgård.',lovers:'De elskende vinder! Kun de to er tilbage.'}[w]||'';
  return `<h2>Spillet er slut</h2><div class="result">${t}</div><div class="roles" style="margin-top:14px">${ps.map(p=>`<div class="rc ${p.alive?'':'off'}">${p.role?`<img src="${IMG(p.role)}" alt="${esc(rn(p.role))}">`:''}<div class="small">${esc(p.name)}</div><div class="mut small">${esc(rn(p.role))}${p.alive?'':' ☠'}</div></div>`).join('')}</div>`}
@@ -472,7 +476,7 @@ function stuHTML(pub,you,L,preview){
  else main=`<p class="mut small">${pub.intro?'Den indledende runde':`Runde ${pub.round}`}</p><h2>${esc(pub.title)}</h2><div class="scroll-text">${pub.nar}</div><div style="margin-top:8px">${sayBtn('nar','🔊 Læs teksten op')}</div>${pub.step==='mimer'?mimerBox():''}${pub.verdict?`<p class="small" style="margin-top:10px">Stemmer: ${Object.entries(pub.verdict).map(([id,c])=>`${N(id)} ${c}`).join(' · ')||'ingen'}</p>`:''}<div style="margin-top:14px">${you.mine?actionFor(pub,you,L,N):''}</div>`;
  const canDay=you.alive&&pub.phase==='day',wolfChat=you.wchat;
  return `<div class="grid two"><section class="panel ${night?'night':''}">${main}</section><section class="panel">${cardArea}</section>
-  <section class="panel">${wolfChat?chatBox(you.wchat,'wolf',true,'Varulvenes hvisken 🐺',L.emo||(L.emo={})):chatBox(pub.chat,'day',canDay,'Tinget',L.emo||(L.emo={}))+(canDay?sugRow(pub.step,you.name):'')}</section>
+  <section class="panel">${wolfChat?chatBox(you.wchat,'wolf',true,'Varulvenes hvisken 🐺',L.emo||(L.emo={})):chatBox(pub.chat,'day',canDay,'Tinget',L.emo||(L.emo={}))+(canDay?sugRow(pub.step,you.name,L,pub,you):'')}</section>
   <section class="panel"><h3>Spillerne</h3><div class="chips">${pub.players.map(p=>{const mine=p.id===you.id,mate=you.wolves&&you.wolves.includes(p.id);return `<span class="chip ${p.alive?'':'dead'}">${esc(p.name)}${mine?' (dig)':''}${p.role&&!mine?` · ${rn(p.role)}`:mate&&!p.role?' · Varulv':''}${p.mi?' '+MI:''}${you.lover===p.id?' ❤':''}</span>`}).join('')}</div><p class="mut small" style="margin-top:8px">${MI} = bærer Mimers Hoved (tæller dobbelt)</p></section></div>`}
 function helpBtn(you){return you.help?`<div class="result small" style="margin-top:12px;font-size:16px">🙋 Læreren har fået besked og kommer til dig. <button class="sec sm" data-do="help">Fortryd</button></div>`:`<button class="sec" data-do="help" style="margin-top:12px">🙋 Jeg har brug for hjælp</button>`}
 function pickList(pub,you,L,{multi=0,self=false,only,exclude=[]}={}){const cur=L.sel??(multi?[]:null);const list=pub.players.filter(p=>p.alive&&(self||p.id!==you.id)&&(!only||only.includes(p.id))&&!exclude.includes(p.id));
@@ -538,7 +542,7 @@ class Student{
  onPriv(m){if(m.from!=='host')return;
   if(m.t==='deny'){this.err=m.msg;sstore.del('varulv-join');this.leave();this.busy=false;return this.render()}
   if(m.t==='kick'){this.kicked=true;sstore.del('varulv-join');this.leave();return this.render()}
-  if(m.t==='you'){const prev=this.you;this.you=m;this.busy=false;clearTimeout(this.jt);if(prev&&prev.sk!==m.sk)this.L.sel=null;if(!m.card)this.L.show=false;this.render()}}
+  if(m.t==='you'){const prev=this.you;this.you=m;this.busy=false;clearTimeout(this.jt);if(prev&&prev.sk!==m.sk){this.L.sel=null;this.L.sugT=null}if(!m.card)this.L.show=false;this.render()}}
  send(m){if(this.code&&this.key)bus.send(privName(this.code,this.key),{...m,from:'stu',sk:this.you&&this.you.sk})}
  render(){const r=this.root,f=document.activeElement,inR=f&&r.contains(f),fid=inR&&f.id,fv=inR&&f.value;
   const head=`<div class="hd"><a class="logo" href="/">Varulv</a><span class="role">${this.you?esc(this.you.name):'Elev'}</span><span class="sp"></span>${this.code?`<span class="hchip">Kode <b>${esc(this.code)}</b></span>`:''}${this.offline?'<span class="hchip">⚠️ Forbinder igen …</span>':''}</div>`;
@@ -552,6 +556,7 @@ class Student{
  submit(e){e.preventDefault();const f=e.target;if(f.dataset.join){this.key=null;return this.join(f.code.value,f.name.value)}
   const inp=f.querySelector('input'),t=inp&&inp.value.trim();if(!t)return;inp.value='';this.send({t:f.dataset.chat==='wolf'?'wchat':'chat',text:t})}
  click(e){if(e.target.classList.contains('modal')){this.modal=null;return this.render()}const b=e.target.closest('button');if(!b||(b.type==='submit'&&b.form))return;
+  {const sc=sugClick(b,this.root,this.L);if(sc){if(sc!==true){this.render();if(sc==='focus')afterSug(this.root,this.L)}return}}
   if(emoClick(b,this.root,this.L.emo))return;
   if(b.dataset.info){this.modal=b.dataset.info;return this.render()}if(b.dataset.close){this.modal=null;return this.render()}
   if(b.dataset.say){const y=this.you;speak(b.dataset.say==='info'?`${ROLES[this.modal].n}. ${ROLES[this.modal].d}`:b.dataset.say==='card'&&y&&y.card?`Du er ${rn(y.card)}. ${ROLES[y.card].d}`:(this.pub&&this.pub.nar)||'',this.root);return}
