@@ -23,6 +23,14 @@
     {
       "source": "/laerer/pakkeleg/",
       "destination": "/pakkeleg/index.html"
+    },
+    {
+      "source": "/laerer/varulv",
+      "destination": "/varulv/index.html"
+    },
+    {
+      "source": "/laerer/varulv/",
+      "destination": "/varulv/index.html"
     }
   ]
 }

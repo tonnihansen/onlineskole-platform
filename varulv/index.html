@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Varulv – Onlineskolen</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="/pakkeleg/qrcode.js"></script>
+<style>
+/* VOICE: mørk lejrbålsfortælling – spændende men tydelig for 6.–9. klasse
+   IDEA: et langhus om natten; hver elev har sit eget rollekort foran sig
+   PICTURE: det store rollekort + skjaldens oplæsningsrulle
+   COLOUR and TYPE: sort langhus, blodrød accent, ben-hvid tekst · Cinzel + Alegreya Sans
+   LAYOUT: rød topbjælke som de andre spil; derunder skjaldens pult eller elevens skærm */
+:root{color-scheme:dark;--bg:#120d0c;--panel:#1d1514;--line:#3a2a27;--ink:#f3ead9;--mut:#bba98f;--red:#d0202a;--red2:#8f1219;--ok:#7fc18a;--gold:#e0a63a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(1200px 600px at 50% -200px,#3a1512,transparent),var(--bg);color:var(--ink);font:17px/1.5 "Alegreya Sans",system-ui,sans-serif;min-height:100vh;overflow-x:clip}
+h1,h2,h3{font-family:Cinzel,serif;line-height:1.1;margin:0 0 .4em;text-wrap:balance}
+h2{font-size:24px}h3{font-size:18px}p{margin:0 0 8px}
+button,select,input{font:inherit;color:inherit}
+button{background:var(--red);border:0;border-radius:10px;padding:10px 16px;min-height:44px;cursor:pointer;font-weight:700;color:#fff}
+button:hover{filter:brightness(1.12)}button:disabled{opacity:.4;cursor:not-allowed}
+button.sec{background:transparent;border:1px solid var(--line);color:var(--ink)}
+button.sm{min-height:34px;padding:4px 10px;font-size:15px}
+:focus-visible{outline:3px solid #ffb4b4;outline-offset:2px}
+input,select{background:#0c0807;border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;font-size:16px}
+label{display:grid;gap:5px;font-weight:700}
+.chk{display:flex;gap:10px;align-items:flex-start;font-weight:500}.chk input{width:22px;height:22px;min-height:0;margin-top:2px;flex:none;accent-color:var(--red)}
+.hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--red2);color:#fff;padding:10px max(3vw,14px);position:sticky;top:0;z-index:5}
+.logo{font:800 23px Cinzel,serif;text-decoration:none;color:#fff;letter-spacing:.04em}.role{opacity:.85}.sp{flex:1}
+.hchip{background:rgba(255,255,255,.16);padding:5px 12px;border-radius:99px;white-space:nowrap}.hchip b{font-family:Cinzel;letter-spacing:.08em}
+.bd{padding:18px max(3vw,14px) 60px;max-width:1240px;margin:0 auto}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
+.grid{display:grid;gap:18px}
+@media(min-width:900px){.two{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}}
+.mut{color:var(--mut)}.small{font-size:14px}.err{color:#ff9a9a;font-weight:700;min-height:1.4em}
+.code{font-family:Cinzel,serif;font-size:clamp(34px,6vw,54px);color:#fff;letter-spacing:.1em;line-height:1}
+.share{display:flex;gap:18px;align-items:center;flex-wrap:wrap}.qr{background:#fff;border-radius:10px;padding:6px;line-height:0}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:#2a1d1b;border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:15px;display:inline-flex;gap:6px;align-items:center}
+.chip.dead{opacity:.5;text-decoration:line-through}
+.roles{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:12px}
+.rc{background:#0c0807;border:1px solid var(--line);border-radius:12px;padding:8px;text-align:center}
+.rc img{width:100%;border-radius:8px;display:block}.rc.off{opacity:.35}
+.rc .cnt{display:flex;justify-content:center;align-items:center;gap:8px;margin-top:6px}.rc .cnt b{min-width:1.5em}
+.card{width:min(260px,70vw);aspect-ratio:520/900;border-radius:16px;overflow:hidden;box-shadow:0 18px 40px #000a;border:6px solid #f3ead9;background:#f3ead9}
+.card img{width:100%;height:100%;object-fit:cover;display:block}
+.back{display:grid;place-items:center;background:repeating-linear-gradient(45deg,#1a0f0e 0 10px,#241614 10px 20px);border-color:#3a2a27;font-family:Cinzel,serif;color:var(--red);font-size:28px;text-align:center}
+.scroll-text{font-family:Cinzel,serif;font-size:clamp(18px,2.3vw,23px);line-height:1.35;background:linear-gradient(#f3ead9,#e4d6bb);color:#2a1a14;border-radius:14px;padding:16px 20px;box-shadow:inset 0 0 0 2px #c9b48c}
+.picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:10px 0}
+.pick{background:#2a1d1b;border:2px solid var(--line);color:var(--ink);text-align:left;font-weight:500}
+.pick.on{border-color:var(--red);background:#4a1517}
+.chat{height:240px;overflow-y:auto;background:#0c0807;border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:4px}
+.chat p{margin:0}.chat b{color:#ffb4b4}.chat .sk b{color:#ffd78a}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row input{flex:1}
+.night{background:radial-gradient(500px 300px at 50% 0,#1b2440,#05060c);border-color:#1f2a4a}
+.tag{font-size:13px;border-radius:6px;padding:1px 6px;background:#2a1d1b;border:1px solid var(--line)}.tag.ulv{background:var(--red2);border-color:var(--red)}
+table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+td img{width:34px;border-radius:4px;vertical-align:middle;display:block}
+.ok{color:var(--ok)}.log{max-height:200px;overflow:auto;font-size:14px}
+.result{font-size:21px;font-weight:700;padding:12px;border-radius:12px;background:#0c0807;border:1px solid var(--line)}
+.imgbtn{background:none;border:0;padding:0;min-height:0;border-radius:8px;display:block;width:100%;cursor:zoom-in}td .imgbtn{width:34px}
+.modal{position:fixed;inset:0;background:#000b;display:grid;place-items:center;z-index:20;padding:16px}
+.mbox{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;max-width:640px;width:100%;display:grid;gap:20px;grid-template-columns:auto minmax(0,1fr);align-items:start;max-height:90vh;overflow:auto}
+@media(max-width:600px){.mbox{grid-template-columns:1fr;justify-items:center}}
+.mi{width:24px;height:24px;border-radius:50%;vertical-align:middle;display:inline}
+.emo{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:4px;margin-top:8px;background:#0c0807;border:1px solid var(--line);border-radius:12px;padding:6px}.emo[hidden]{display:none}
+.emo button{background:none;padding:0;font-size:24px;min-height:44px;border-radius:8px}.emo button:hover{background:#2a1d1b}.emo-t{font-size:22px;padding:0 10px}
+.helpb{border-color:var(--gold);background:#3a2a0c;position:sticky;top:64px;z-index:4}
+.mid{display:flex;gap:14px;flex-wrap:wrap;margin:10px 0}.mid>div{display:grid;gap:8px;justify-items:center}.mid .card{width:140px;border-width:4px}
+.demo{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);gap:10px;padding:10px}
+.pane{border:2px dashed var(--line);border-radius:14px;overflow:hidden;position:relative}.pl{position:absolute;right:8px;top:8px;z-index:9;background:#000a;padding:2px 8px;border-radius:6px;font-size:13px}
+.demo .two{grid-template-columns:minmax(0,1fr)}
+@media(max-width:1100px){.demo{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:no-preference){.card{animation:rise .5s ease}@keyframes rise{from{transform:translateY(14px) rotate(-2deg);opacity:0}}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+{
+/* ---------- småting ---------- */
+const $=(r,s)=>r.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rnd=n=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n};
+const pick=a=>a[rnd(a.length)];
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const uid=()=>Math.random().toString(36).slice(2,10);
+const secret=()=>{const a=new Uint8Array(16);crypto.getRandomValues(a);return Array.from(a,x=>x.toString(36).padStart(2,'0')).join('')};
+const mk=k=>({get(n){try{return window[k].getItem(n)}catch(e){return null}},set(n,v){try{window[k].setItem(n,v)}catch(e){}},del(n){try{window[k].removeItem(n)}catch(e){}}});
+const store=mk('localStorage'),sstore=mk('sessionStorage');
+const IMG=r=>`/varulv/kort/${r}.jpg`,HEAD='/varulv/kort/mimer-head.png';
+const MI=`<img src="${HEAD}" alt="Mimers Hoved" class="mi">`;
+
+/* ---------- roller ---------- */
+const ROLES={
+ varulv:{n:'Varulv',team:'ulv',min:6,max:4,d:'Om natten vælger I varulve sammen ét offer. I kender hinanden. I vinder, når der er lige så få aser som varulve tilbage.'},
+ aseborger:{n:'Ase-borger',team:'aser',min:6,max:99,d:'Ingen særlige evner – kun din skarpe hjerne og din stemme i Tinget. Find varulvene!'},
+ odin:{n:'Odin',team:'aser',min:8,d:'Hver nat må du udpege én spiller og få at vide, om vedkommende er varulv. Er Tyr med, får du første nat at vide, hvem Tyr er.'},
+ thor:{n:'Thor',team:'aser',min:6,d:'Når du dør, må du med dit sidste åndedrag slynge Mjølner og tage én anden spiller med dig.'},
+ idun:{n:'Idun',team:'aser',min:6,d:'Om natten får du at vide, hvem varulvene angreb. Én gang i spillet kan du redde personen med dit æble – også dig selv.'},
+ aelde:{n:'Ælde',team:'aser',min:6,d:'Om natten får du at vide, hvem varulvene angreb. Én gang i spillet må du selv fjerne en valgfri spiller.'},
+ freja:{n:'Freja',team:'aser',min:6,d:'Første nat gør du to spillere forelskede (gerne dig selv). Dør den ene, dør den anden af sorg. Er de to de sidste tilbage, vinder de begge – uanset hold.'},
+ heimdal:{n:'Heimdal',team:'aser',min:6,needs:['odin'],d:'Første nat får du at vide, hvem der er Odin. Beskyt ham for alt i verden. Kræver at Odin er med.'},
+ loke:{n:'Loke',team:'aser',min:6,d:'Første nat peger du på en spiller. Dør vedkommende, overtager du rollen og spiller videre som den.'},
+ fenris:{n:'Fenrisulven',team:'ulv',min:12,d:'Du er en almindelig varulv, så længe Tyr lever. Dør Tyr, mens Odin stadig er med, vågner du alene natten efter og får tre spillere at se – én af dem er Odin.'},
+ tyr:{n:'Tyr',team:'aser',min:12,needs:['odin','fenris'],d:'Du holder Fenrisulven på plads. Dør du, får Fenrisulven færten af Odin. Dit kort vises altid, når du dør. Kræver Odin og Fenrisulven.'},
+ jaetteunge:{n:'Jætteungen',team:'aser',min:12,noNifl:1,d:'Én gang i spillet må du om natten bytte rollekort mellem to andre spillere. De opdager det først, når de bliver vækket næste gang. Kan ikke bruges i Niflheims Tåge.'},
+ udgardsloke:{n:'Udgårdsloke',team:'aser',min:12,noNifl:1,d:'Der lægges to ekstra kort i bunken. Første nat vækkes du allerførst og skal bytte dit kort med et af de to, der blev tilovers. Er der en varulv imellem, skal du tage den. Kan ikke bruges i Niflheims Tåge.'},
+ frigg:{n:'Frigg',team:'aser',min:12,onlyNifl:1,d:'Én gang i spillet kan du om natten få at vide, hvor mange varulve der er tilbage. Kan kun bruges i Niflheims Tåge.'},
+ baldr:{n:'Baldr',team:'aser',min:12,d:'Bliver du stemt ud under Dommen, kan du vise dit kort og undgå at dø (én gang).'},
+ hoder:{n:'Høder',team:'aser',min:12,needs:['baldr'],d:'Hver nat lige efter varulvene peger du på en spiller. Rammer du den, varulvene angreb, redder du personen. Peger du på din bror Baldr, dræber du ham. Du får ikke at vide, om du ramte. Kræver Baldr.'},
+ tjalfe:{n:'Tjalfe',team:'aser',min:12,d:'Menneskebarn sammen med Røskva – I kender hinanden. Dør Thor, vågner I hver nat og bliver i stilhed enige om, hvem der skal dø næste dag.'},
+ roskva:{n:'Røskva',team:'aser',min:12,d:'Menneskebarn sammen med Tjalfe – I kender hinanden. Dør Thor, vågner I hver nat og bliver i stilhed enige om, hvem der skal dø næste dag.'},
+ mimer:{n:'Mimers Hoved',bonus:1,d:'Et bonuskort, ikke en rolle. Den første dag stemmer Asgård om, hvem der skal bære Mimers Hoved. Bærerens stemme tæller dobbelt. Dør bæreren, går hovedet videre til næste spiller.'}
+};
+const TILES=['varulv','aseborger','odin','thor','idun','aelde','freja','heimdal','loke','fenris','tyr','jaetteunge','udgardsloke','frigg','baldr','hoder','born'];
+const WOLF=r=>r==='varulv'||r==='fenris';
+const BORN=r=>r==='tjalfe'||r==='roskva';
+const EMO=['😀','😂','😅','😉','😎','🤔','🤨','😳','😱','😬','🤫','🤐','🙄','😢','😡','😇','👍','👎','👀','🙋','👏','🙏','❤️','💔','🐺','🌙','☀️','⚡','🍎','🗡️','🔥','💀','❓','❗'];
+const BOTN=['Asta','Bjørn','Freya','Gorm','Halfdan','Ingrid','Liv','Magnus','Rune','Sigrid','Tove','Ulf','Yrsa','Erik','Saga','Knud','Dagmar','Toke','Hilde','Sven','Gyda','Orm'];
+
+/* ---------- oplæsning ---------- */
+function speak(t,root){try{const ss=window.speechSynthesis;if(!ss)throw 0;ss.cancel();const u=new SpeechSynthesisUtterance(String(t).replace(/<[^>]+>/g,''));u.lang='da-DK';u.rate=.95;const v=ss.getVoices().find(v=>/^da/i.test(v.lang));if(v)u.voice=v;ss.speak(u)}catch(e){const n=root&&$(root,'.sayErr');if(n)n.textContent='Oplæsning virker ikke i denne browser.'}}
+const sayBtn=(what,label='🔊 Læs op')=>`<button class="sec sm" data-say="${what}">${label}</button>`;
+
+/* ---------- forbindelse ---------- */
+const SB_URL='https://vumooghgnvzdkgulodki.supabase.co',SB_KEY='sb_publishable_4Fbp1Yc9PT2-nJnliEvb8A_LE_m4XmP';
+let sb=null;try{sb=window.supabase.createClient(SB_URL,SB_KEY,{realtime:{params:{eventsPerSecond:40}}})}catch(e){}
+const DEMO=new URLSearchParams(location.search).has('demo');
+const LOCAL=new Map(),CH=new Map();
+const bus={
+ sub(name,fn){if(!LOCAL.has(name))LOCAL.set(name,new Set());LOCAL.get(name).add(fn);let ready=Promise.resolve(true);
+  if(!DEMO&&sb){if(!CH.has(name)){const ch=sb.channel(name,{config:{broadcast:{self:false}}});ch.on('broadcast',{event:'m'},({payload})=>bus.deliver(name,payload));
+    const r=new Promise(res=>{let d=false;ch.subscribe(st=>{if(st==='SUBSCRIBED'){if(!d){d=true;res(true)}bus.deliver(name,{t:'_conn',ok:true})}else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'||st==='CLOSED'){bus.deliver(name,{t:'_conn',ok:false});if(!d){d=true;res(false)}}})});
+    CH.set(name,{ch,ready:r})}ready=CH.get(name).ready}
+  return{ready,off(){const s=LOCAL.get(name);if(!s)return;s.delete(fn);if(!s.size){LOCAL.delete(name);const c=CH.get(name);if(c){try{sb.removeChannel(c.ch)}catch(e){}CH.delete(name)}}}}},
+ send(name,m){const c=JSON.parse(JSON.stringify(m));setTimeout(()=>bus.deliver(name,c),0);if(!CH.has(name))return;
+  /* netværket: send i kø (højst ~30 pr. sekund), og erstat en ældre tilstand til samme kanal med den nyeste */
+  const i=(m.t==='pub'||m.t==='you')?Q.findIndex(q=>q.name===name&&q.m.t===m.t):-1;if(i>=0)Q[i].m=m;else Q.push({name,m});if(!QT)QT=setInterval(flushQ,100)},
+ deliver(name,m){const s=LOCAL.get(name);if(s)[...s].forEach(f=>{try{f(m)}catch(e){console.error(e)}})}};
+const Q=[];let QT=null;
+function flushQ(){for(let n=0;n<3&&Q.length;n++){const{name,m}=Q.shift(),x=CH.get(name);if(x){try{x.ch.send({type:'broadcast',event:'m',payload:m})}catch(e){}}}if(!Q.length){clearInterval(QT);QT=null}}
+const pubName=c=>'varulv-'+c,privName=(c,k)=>'varulv-'+c+'-'+k;
+
+/* ---------- kryptering af elevens hemmelige kanal ---------- */
+const b64=buf=>{let s='';new Uint8Array(buf).forEach(b=>s+=String.fromCharCode(b));return btoa(s)};
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const RSA={name:'RSA-OAEP',hash:'SHA-256'};
+async function genKeys(){const k=await crypto.subtle.generateKey({...RSA,modulusLength:2048,publicExponent:new Uint8Array([1,0,1])},true,['encrypt','decrypt']);return{pub:await crypto.subtle.exportKey('jwk',k.publicKey),priv:await crypto.subtle.exportKey('jwk',k.privateKey)}}
+async function encFor(pub,obj){const k=await crypto.subtle.importKey('jwk',pub,RSA,false,['encrypt']);return b64(await crypto.subtle.encrypt(RSA,k,new TextEncoder().encode(JSON.stringify(obj))))}
+async function decWith(priv,s){const k=await crypto.subtle.importKey('jwk',priv,RSA,false,['decrypt']);return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt(RSA,k,unb64(s))))}
+
+/* ================= SPILLET (kører i lærerens browser) ================= */
+let S=null;
+const P=id=>S.players.find(p=>p.id===id);
+const nm=id=>{const p=P(id);return p?esc(p.name):'–'};
+const rn=r=>ROLES[r]?ROLES[r].n:'?';
+const alive=()=>S.players.filter(p=>p.alive);
+const aliveRole=r=>alive().filter(p=>p.role===r).map(p=>p.id);
+const isW=p=>WOLF(p.role);
+const aliveWolves=()=>alive().filter(isW).map(p=>p.id);
+const inGame=r=>(S.start||[]).includes(r);
+const step=()=>S.seq[S.si];
+const key=()=>S.round+':'+S.si+':'+step();
+const A=()=>S.act[key()]||(S.act[key()]={});
+const log=t=>{S.log.unshift(t);if(S.log.length>120)S.log.pop()};
+function fresh(){return{code:'',phase:'lobby',seqName:'',round:0,seq:[],si:0,players:[],counts:{varulv:1,aseborger:5},nifl:false,nominate:false,used:{},night:{},lovers:[],lokeId:null,lokeTarget:null,lokePending:false,mimer:null,act:{},done:{},chat:[],wolf:[],log:[],winner:null,thorQ:[],verdict:null,seen:{},help:{},start:[],middle:[],dealt:false,fenrisWake:false,bornActive:false,baldrUsed:false,nominees:[],fake:0,botAt:0}}
+
+const ST={
+ tone:{t:'Slå tonen an',nar:()=>'Mørket sænker sig over Asgård. Et sted ude bag Midgårds marker hyler noget, der ikke er en almindelig ulv. Ingen ved, hvem af jer der bærer dyret i sig. Natten falder – skærmen bliver mørk, og hver især venter I på, om I bliver vækket.'},
+ udgard:{t:'Udgårdsloke: Jættekongen',nar:()=>'Udgårdsloke, jættekongen, vågner før alle andre og kigger på de to kort, der blev tilovers.',act:()=>aliveRole('udgardsloke'),enter(){S.udg=aliveRole('udgardsloke')[0]||null},
+  end(){const id=S.udg;if(!id)return;const m=S.middle,wi=m.findIndex(WOLF);let v=A()[id];if(wi>=0)v=wi;if(v!==0&&v!==1)v=rnd(2);const p=P(id),r=m[v];m[v]='udgardsloke';p.role=p.believed=r;log(`Udgårdsloke (${p.name}) byttede til ${rn(r)}.`)}},
+ meet:{t:'Skjalden møder alle',nar:()=>'Skjalden besøger hver enkelt af jer i mørket. Se på dit kort – og hold det for dig selv. Varulvene får at vide, hvem de andre varulve er, og menneskebørnene finder hinanden.',act:()=>S.players.map(p=>p.id),enter(){S.dealt=true}},
+ odintyr:{t:'Odin ser Tyr',nar:()=>'Odin får at vide, hvem der er Tyr – kampens gud, den eneste der tør nærme sig Fenrisulven.',act:()=>inGame('tyr')?aliveRole('odin'):[]},
+ heimdal:{t:'Heimdal: Vogteren',nar:()=>'Heimdal, vogteren ved Bifrost, bliver vækket og får at se, hvem der er gudekongen.',act:()=>S.players.some(p=>p.role==='odin')?aliveRole('heimdal'):[]},
+ freja:{t:'Freja: Forelskelsen',nar:()=>'Freja vågner og sender sin kærlighed ud over hallen. To hjerter bliver bundet sammen.',act:()=>aliveRole('freja'),end(){const v=Object.values(A())[0];if(Array.isArray(v)&&v.length===2){S.lovers=v;log(`Freja gjorde ${nm(v[0])} og ${nm(v[1])} forelskede.`)}}},
+ loke:{t:'Loke: Illusionen',nar:()=>'Loke smyger sig ud af skyggerne og udser sig en spiller, han vil efterligne.',act:()=>aliveRole('loke'),end(){const e=Object.entries(A())[0];if(e&&P(e[1])){S.lokeId=e[0];S.lokeTarget=e[1];log(`Loke (${nm(e[0])}) pegede på ${nm(e[1])}.`)}}},
+ dawn1:{t:'Daggry',nar:()=>'Solen kravler op over Asgårds tage, og alle vågner igen – endnu lever I alle sammen. Men allerede denne første morgen mærker I, at noget ikke er, som det plejer.'},
+ intro:{t:'Hvem er vi?',nar:()=>'Præsentér jer for hinanden i chatten. Hvem er du, og hvad laver du i Asgård? I må sige så meget eller så lidt, I vil – og I må gerne lyve.'},
+ mimer:{t:'Mimers Hoved',nar:()=>'Asgård skal vælge, hvem der skal bære Mimers Hoved. Bæreren tæller for to stemmer i alle afstemninger. Dør bæreren, går hovedet videre til næste spiller.',act:()=>alive().map(p=>p.id),
+  end(){const t=tally(A(),()=>1);if(t.top.length){S.mimer=pick(t.top);log(`${nm(S.mimer)} bærer nu Mimers Hoved.`)}}},
+ questions:{t:'Spørgsmål',nar:()=>'Stil hinanden et par spørgsmål. Hvem virker nervøs? Hvem svarer lidt for hurtigt? Skjalden bestemmer, hvornår natten falder.'},
+ dusk:{t:'Mørket',nar:()=>'Natten rider ind over himlen og trækker månen med sig. Asgård falder i søvn, og kun nattens væsner er vågne.',enter(){S.night={tent:{},tries:0}}},
+ lokeinfo:{t:'Loke vågner',nar:()=>'Loke vækkes som den allerførste. Noget har forandret sig.',act:()=>S.lokePending&&P(S.lokeId)&&P(S.lokeId).alive?[S.lokeId]:[],end(){S.lokePending=false}},
+ fenris:{t:'Fenrisulven: Færten',nar:()=>'Tyr er død, og lænkerne er brudt. Fenrisulven vågner alene og får færten af gudekongen.',
+  enter(){if(S.fenrisWake){const f=aliveRole('fenris')[0],o=aliveRole('odin')[0];if(f&&o){S.night.three=shuffle([o,...shuffle(alive().filter(p=>p.id!==f&&p.id!==o).map(p=>p.id)).slice(0,2)]);S.night.fenris=f}S.fenrisWake=false}},
+  act:()=>S.night.fenris&&P(S.night.fenris).alive?[S.night.fenris]:[]},
+ odin:{t:'Odin: Synet',role:'odin',nar:()=>'Odin vågner og lader sit ene øje glide ud over hallen.',act:()=>aliveRole('odin')},
+ wolves:{t:'Varulvene: Sulten!',role:'varulv',nar:()=>'Varulvene vågner. De er sultne. I skal blive enige om ét offer – ellers dør ingen i nat.',act:()=>aliveWolves(),
+  end(){const v=aliveWolves().map(id=>A()[id]).filter(Boolean);S.night.victim=(v.length&&v.every(x=>x===v[0]))?v[0]:null;log(S.night.victim?`Varulvene angreb ${nm(S.night.victim)}.`:'Varulvene blev ikke enige – intet angreb.')}},
+ hoder:{t:'Høder: Helbredelsen',role:'hoder',nar:()=>'Høder, den blinde gud, rækker hånden ud i mørket efter én at hele.',act:()=>inGame('baldr')?aliveRole('hoder'):[],
+  end(){const v=Object.values(A())[0];if(!v||!P(v))return;log(`Høder pegede på ${nm(v)}.`);if(v===S.night.victim){S.night.hsaved=true;log('Høder ramte varulvenes offer og reddede det.')}if(P(v).role==='baldr'){S.night.hkill=v;log('Høder ramte sin bror Baldr.')}}},
+ idun:{t:'Idun: Livet',role:'idun',nar:()=>'Idun vågner med sin kurv af gyldne æbler.',act:()=>S.used.idun?[]:aliveRole('idun'),
+  end(){if(Object.values(A())[0]==='save'&&S.night.victim){S.night.saved=true;S.used.idun=true;log(`Idun reddede ${nm(S.night.victim)} med sit æble.`)}}},
+ aelde:{t:'Ælde: Døden',role:'aelde',nar:()=>'Ælde, den gamle kvinde, rejser sig fra sin plads ved ilden og byder måske op til dans.',act:()=>S.used.aelde?[]:aliveRole('aelde'),
+  end(){const v=Object.values(A())[0];if(v&&v!=='none'&&P(v)){S.night.aelde=v;S.used.aelde=true;log(`Ælde inviterede ${nm(v)} til livets sidste dans.`)}}},
+ jaette:{t:'Jætteungen: Forvirringen',role:'jaetteunge',nar:()=>'Jætteungen lister rundt i langhuset med fingrene fulde af fis og ballade.',act:()=>S.used.jaette?[]:aliveRole('jaetteunge'),
+  end(){const v=Object.values(A())[0];if(Array.isArray(v)&&v.length===2&&P(v[0])&&P(v[1])){const a=P(v[0]),b=P(v[1]);[a.role,b.role]=[b.role,a.role];S.used.jaette=true;log(`Jætteungen byttede kort mellem ${a.name} (nu ${rn(a.role)}) og ${b.name} (nu ${rn(b.role)}).`)}}},
+ frigg:{t:'Frigg: Sansningen',role:'frigg',nar:()=>'Frigg, Odins vise kone, vågner og lytter efter ulvenes åndedræt.',act:()=>S.used.frigg&&!S.night.friggCount&&S.night.friggCount!==0?[]:aliveRole('frigg')},
+ born:{t:'Menneskebørnene',role:'tjalfe',nar:()=>'Tjalfe og Røskva vågner. Thor er død, og hans tjenere tørster efter hævn.',act:()=>S.bornActive?alive().filter(p=>BORN(p.role)).map(p=>p.id):[],
+  end(){const v=alive().filter(p=>BORN(p.role)).map(p=>A()[p.id]).filter(Boolean);if(v.length&&v.every(x=>x===v[0])&&v[0]!=='none'){S.night.born=v[0];log(`Menneskebørnene vil dræbe ${nm(v[0])}.`)}}},
+ dawn:{t:'Daggry!',enter(){const n=S.night,d=[];if(n.victim&&!n.saved&&!n.hsaved)d.push(n.victim);[n.aelde,n.hkill,n.born].forEach(x=>{if(x&&!d.includes(x))d.push(x)});n.dead=[];d.forEach(id=>kill(id,'natten'))},
+  nar(){const d=S.night.dead||[];return 'Dagen bryder frem med en rød flænge over himlen. '+(d.length?`I nat døde ${d.map(nm).join(' og ')}. Asgård sørger – og leder efter en skyldig.`:'Mirakuløst nok døde ingen i nat. Men varulvene er stadig iblandt jer.')}},
+ ting:{t:'Tinget!',nar:()=>'Hele Asgård mødes i langhuset. Hvem kan have gjort det? Hørte nogen noget mistænkeligt i nat? Diskutér i chatten – skjalden styrer ordet.'},
+ nominate:{t:'Nominering',nar:()=>'Hvem skal Asgård stemme om? Nominér én spiller – eller lad være. Kun de nominerede kan få stemmer i Dommen.',act:()=>alive().map(p=>p.id),
+  end(){S.nominees=[...new Set(Object.values(A()).filter(v=>v&&v!=='none'&&P(v)&&P(v).alive))];log(S.nominees.length?`Nomineret: ${S.nominees.map(nm).join(', ')}.`:'Ingen blev nomineret.')}},
+ vote:{t:'Dommen!',nar:()=>'Peg på den, I mener skal dø. Den med flest stemmer forlader spillet. Står det lige, dør ingen.',act:()=>alive().map(p=>p.id),
+  end(){const t=tally(A(),id=>id===S.mimer?2:1);S.verdict={counts:t.counts,dead:t.top.length===1?t.top[0]:null,saved:false};if(S.verdict.dead&&P(S.verdict.dead).role==='baldr'&&!S.baldrUsed)S.seq.splice(S.si+1,0,'baldr')}},
+ baldr:{t:'Baldr',nar:()=>'Asgård har talt – men den dømte rejser sig. Er det mon lysets gud?',act:()=>S.verdict&&S.verdict.dead&&P(S.verdict.dead).alive?[S.verdict.dead]:[],
+  end(){const id=S.verdict.dead;if(A()[id]==='reveal'){const p=P(id);p.revealed=true;S.baldrUsed=true;S.verdict.saved=true;log(`${p.name} viste sig at være Baldr og overlevede Dommen.`)}}},
+ verdict:{t:'Dommen falder',enter(){S.night.dead=[];const v=S.verdict;if(v&&v.dead&&!v.saved)kill(v.dead,'dommen')},
+  nar(){const v=S.verdict;if(!v)return'';if(v.saved)return `${nm(v.dead)} viser sit kort: Baldr, lysets gud! Asgård kan ikke dræbe ham – i dag dør ingen.`;return v.dead?`Asgård har talt. ${nm(v.dead)} føres ud af langhuset og vender aldrig tilbage.`+(S.night.dead.length>1?` Også ${S.night.dead.slice(1).map(nm).join(' og ')} falder.`:''):'Stemmerne står lige, eller ingen stemte. Ingen dør i dag – og natten nærmer sig.'}},
+ thor:{t:'Thor: Mjølner',nar:()=>'Tordenguden falder – men med sit sidste åndedrag løfter han Mjølner i vrede.',act:()=>S.thorQ.slice(0,1),
+  end(){const id=S.thorQ.shift(),v=A()[id];if(v&&v!=='none'&&P(v)){if(S.nifl)P(id).revealed=true;log(`Thor slyngede Mjølner mod ${nm(v)}.`);kill(v,'Mjølner')}}}
+};
+const SEQ={intro:['tone','udgard','meet','odintyr','heimdal','freja','loke'],day1:['dawn1','intro','mimer','questions'],night:['dusk','lokeinfo','fenris','odin','wolves','hoder','idun','aelde','jaette','frigg','born'],day:['dawn','ting','nominate','vote','verdict']};
+const NIGHT=new Set([...SEQ.intro,...SEQ.night]);
+const DAYCHAT=new Set(['dawn1','intro','mimer','questions','dawn','ting','nominate','vote','baldr','verdict','thor']);
+const WCHAT=new Set(['meet','wolves']);
+
+function tally(votes,w){const c={};for(const[from,to]of Object.entries(votes)){if(!to||to==='none'||!P(to))continue;c[to]=(c[to]||0)+w(from)}const m=Math.max(0,...Object.values(c));return{counts:c,top:m?Object.keys(c).filter(k=>c[k]===m):[]}}
+function kill(id,cause){const p=P(id);if(!p||!p.alive)return;p.alive=false;(S.night.dead=S.night.dead||[]).push(id);
+ log(`${p.name} (${rn(p.role)}) døde – ${cause}.`);
+ p.revealed=!S.nifl||(isW(p)&&!aliveWolves().length)||p.role==='tyr';
+ if(p.role==='tyr'&&aliveRole('fenris').length&&aliveRole('odin').length){S.fenrisWake=true;log('Fenrisulven får færten af Odin.')}
+ if(p.role==='thor'){S.thorQ.push(id);S.seq.splice(S.si+1,0,'thor');if(inGame('tjalfe'))S.bornActive=true}
+ if(S.lokeTarget===id){const l=P(S.lokeId);if(l&&l.alive&&l.id!==id){l.role=l.believed=p.role;l.inherited=true;if(S.nifl)S.lokePending=true;log(`Loke (${l.name}) overtog rollen som ${rn(p.role)}.`)}S.lokeTarget=null}
+ if(S.mimer===id){const i=S.players.indexOf(p);S.mimer=null;for(let k=1;k<S.players.length;k++){const q=S.players[(i+k)%S.players.length];if(q.alive){S.mimer=q.id;log(`Mimers Hoved går videre til ${q.name}.`);break}}}
+ if(S.lovers.includes(id)){const o=S.lovers.find(x=>x!==id);if(P(o)&&P(o).alive)kill(o,'af sorg')}}
+function checkWin(){const a=alive(),w=a.filter(isW);let win=null;
+ if(S.lovers.length===2&&a.length===2&&a.every(p=>S.lovers.includes(p.id)))win='lovers';
+ else if(!w.length)win='aser';else if(a.length-w.length<=w.length)win='ulve';
+ if(win){S.winner=win;S.phase='end';S.players.forEach(p=>p.revealed=true);log('Spillet er slut.')}}
+const known=p=>S.dealt&&(S.seen[p.id]||S.seqName!=='intro'||S.si>S.seq.indexOf('meet'));
+
+/* ---------- opsætning: tjek og forslag ---------- */
+function deck(){const c=S.counts,d=[];for(const r of TILES){const n=c[r]||0;if(r==='born'){if(n)d.push('tjalfe','roskva')}else for(let i=0;i<n;i++)d.push(r)}return d}
+function setupErr(){const n=S.players.length,d=deck(),c=S.counts,need=n+(c.udgardsloke?2:0);
+ if(n<6)return 'Der skal være mindst 6 spillere (6–22).';if(n>22)return 'Der må højst være 22 spillere.';
+ if(!c.varulv)return 'Der skal være mindst én varulv.';
+ if(d.length!==need)return `Antal kort (${d.length}) skal være ${need}${c.udgardsloke?` – antal spillere + 2 ekstra kort til Udgårdsloke`:' – ét til hver spiller'}.`;
+ for(const r of TILES){if(!c[r])continue;const R=ROLES[r==='born'?'tjalfe':r];if(n<R.min)return `${r==='born'?'Tjalfe & Røskva':R.n} kræver mindst ${R.min} spillere.`;
+  if(R.needs)for(const x of R.needs)if(!c[x])return `${R.n} kræver, at ${rn(x)} er med.`;
+  if(R.noNifl&&S.nifl)return `${R.n} kan ikke bruges i Niflheims Tåge.`;if(R.onlyNifl&&!S.nifl)return `${R.n} kan kun bruges i Niflheims Tåge.`}
+ return ''}
+function suggest(){const n=S.players.length,c={};c.varulv=n<=7?1:n<=11?2:n<=17?3:4;let left=n-c.varulv;
+ if(n>=8){c.odin=1;left--}let k=Math.floor(left/2);for(const r of ['thor','idun','freja','heimdal','aelde','loke']){if(k<=0)break;if(r==='heimdal'&&!c.odin)continue;c[r]=1;left--;k--}c.aseborger=Math.max(0,left);S.counts=c}
+
+/* ---------- HOST (lærer = skjald) ---------- */
+class Host{
+ constructor(root){this.root=root;S=fresh();this.view='skjald';this.prev=null;this.modal=null;this.emoOpen={};this.pv={};this.lastModel={};this.chans={};this.timer=setInterval(()=>this.tick(),400);
+  this.h={click:e=>this.click(e),submit:e=>this.submit(e),change:e=>this.change(e),keydown:e=>{if(e.key==='Escape'&&this.modal){this.modal=null;this.render()}}};for(const k in this.h)root.addEventListener(k,this.h[k]);}
+ destroy(){clearInterval(this.timer);for(const k in this.h)this.root.removeEventListener(k,this.h[k]);this.pubSub&&this.pubSub.off();Object.values(this.chans).forEach(c=>c.off())}
+ online(){return !!(sb&&!DEMO&&ME)}
+ async create(){if(this.busy)return;this.busy=true;this.render();
+  try{const k=await genKeys();S.hostPub=k.pub;S.hostPriv=k.priv;const code=await this.newCode();if(!code){this.flash='Kunne ikke oprette spillet. Tjek internettet og genindlæs siden.';return}S.code=code;
+   this.pubSub=bus.sub(pubName(code),m=>this.onPub(m));await this.pubSub.ready;if(this.online())store.set('varulv-aktiv',JSON.stringify({code,id:this.sid}));bus.send('varulv-announce',{t:'announce',code});this.broadcast()}
+  catch(e){console.error(e);this.flash='Noget gik galt. Genindlæs siden.'}finally{this.busy=false;this.render()}}
+ async newCode(){const C='ABCDEFGHJKMNPQRSTUVWXYZ23456789',gen=()=>Array.from({length:4},()=>pick([...C])).join('');if(!this.online())return gen();
+  for(let i=0;i<8;i++){const code=gen();const{data,error}=await sb.from('varulv_sessions').insert({code,teacher_id:ME.user.id}).select('id').single();if(!error&&data){this.sid=data.id;return code}if(error&&!/duplicate|unique/i.test(error.message||''))return null}return null}
+ persist(){if(!this.online()||!this.sid)return;clearTimeout(this.pt);this.pt=setTimeout(async()=>{try{await sb.from('varulv_state').upsert({session_id:this.sid,teacher_id:ME.user.id,data:{s:S,at:Date.now()},updated_at:new Date().toISOString()})}catch(e){}},600)}
+ async restore(d,sid){this.sid=sid;S=Object.assign(fresh(),d.s);S.fake=0;this.pubSub=bus.sub(pubName(S.code),m=>this.onPub(m));S.players.filter(p=>!p.bot&&p.key).forEach(p=>this.openPriv(p));store.set('varulv-aktiv',JSON.stringify({code:S.code,id:sid}));await this.pubSub.ready;this.broadcast()}
+ openPriv(p){if(this.chans[p.id])return;this.chans[p.id]=bus.sub(privName(S.code,p.key),m=>{if(m.from==='stu')this.onPriv(p.id,m);else if(m.t==='_conn'&&m.ok)this.sendModel(p.id,true)})}
+ /* --- beskeder --- */
+ async onPub(m){if(m.t==='_conn'){this.conn=m.ok;if(m.ok)this.broadcast();else this.render();return}if(m.from!=='stu'||m.code!==S.code)return;
+  if(m.t==='hello'){clearTimeout(this.ht);this.ht=setTimeout(()=>bus.send(pubName(S.code),this.pub()),150);return}
+  if(m.t==='join'&&m.enc){let j;try{j=await decWith(S.hostPriv,m.enc)}catch(e){return}if(!j||typeof j.key!=='string'||j.key.length<16)return;
+   let p=S.players.find(q=>q.key===j.key);
+   if(!p){if(S.phase!=='lobby'){this.openTmp(j.key,'Spillet er allerede i gang. Vent til næste runde.');return}if(S.players.length>=22){this.openTmp(j.key,'Spillet er fuldt.');return}
+    const name=String(j.name||'').trim().slice(0,20)||'Elev';p={id:'p'+uid(),key:j.key,name,bot:false,alive:true};S.players.push(p);log(`${name} er kommet ind.`)}
+   this.openPriv(p);this.lastModel[p.id]='';this.broadcast()}}
+ openTmp(k,msg){const c=bus.sub(privName(S.code,k),()=>{});c.ready.then(()=>{bus.send(privName(S.code,k),{t:'deny',from:'host',msg});setTimeout(()=>c.off(),3000)})}
+ onPriv(pid,m){const p=P(pid);if(!p)return;const st=ST[step()];
+  if(m.t==='hello'){this.sendModel(pid,true);return}
+  if(m.t==='help'){if(m.on){S.help[pid]={t:new Date().toLocaleTimeString('da-DK',{hour:'2-digit',minute:'2-digit'}),st:S.phase==='lobby'?'venter på start':(st?st.t:'')};log(`${p.name} har brug for hjælp.`)}else delete S.help[pid];return this.broadcast()}
+  if(m.t==='flip'){if(S.dealt){S.seen[pid]=true;this.broadcast()}return}
+  if(m.t==='chat'){const t=String(m.text||'').trim().slice(0,300);if(!t||!p.alive||S.phase==='lobby'&&false)return;if(S.phase!=='lobby'&&!(S.phase==='day'&&DAYCHAT.has(step()))&&S.phase!=='end')return;S.chat.push({f:p.name,t});if(S.chat.length>200)S.chat.shift();return this.broadcast()}
+  if(m.t==='wchat'){const t=String(m.text||'').trim().slice(0,300);if(!t||!p.alive||!isW(p)||!WCHAT.has(step()))return;S.wolf.push({f:p.name,t});return this.broadcast()}
+  if(S.phase==='lobby'||S.phase==='end'||m.sk!==key())return;
+  const acts=st.act?st.act():[];if(!acts.includes(pid))return;
+  if(m.t==='tent'){if(A()[pid]!==undefined)return;S.night.tent=S.night.tent||{};S.night.tent[pid]=this.valid(pid,m.val)?m.val:null;return this.broadcast()}
+  if(m.t==='look'&&step()==='odin'&&!S.night.odinLook&&P(m.val)&&m.val!==pid){S.night.odinLook=m.val;log(`Odin så på ${nm(m.val)}.`);return this.broadcast()}
+  if(m.t==='ask'&&step()==='frigg'&&!S.used.frigg){S.used.frigg=true;S.night.friggCount=aliveWolves().length;log(`Frigg spurgte og fik svaret ${S.night.friggCount}.`);return this.broadcast()}
+  if(m.t==='act')this.act(pid,m.val)}
+ valid(pid,v){const s=step();const ok=id=>P(id)&&P(id).alive;
+  switch(s){case'meet':case'heimdal':case'odintyr':case'lokeinfo':case'fenris':return v===true;
+   case'udgard':{const wi=S.middle.findIndex(WOLF);return(v===0||v===1)&&(wi<0||v===wi)}
+   case'freja':return Array.isArray(v)&&v.length===2&&v[0]!==v[1]&&v.every(ok);
+   case'loke':return ok(v)&&v!==pid;
+   case'odin':return v===true&&!!S.night.odinLook;
+   case'wolves':return ok(v)&&!isW(P(v));
+   case'hoder':return ok(v)&&v!==pid;
+   case'idun':return v==='save'||v==='no';
+   case'aelde':case'thor':return v==='none'||(ok(v)&&v!==pid);
+   case'jaette':return v==='none'||(Array.isArray(v)&&v.length===2&&v[0]!==v[1]&&v.every(x=>ok(x)&&x!==pid));
+   case'frigg':return v==='no'||(v===true&&S.night.friggCount!==undefined);
+   case'born':return ok(v)&&!BORN(P(v).role)||v==='none';
+   case'mimer':return ok(v);
+   case'nominate':return v==='none'||ok(v);
+   case'vote':return ok(v)&&v!==pid&&(!S.nominate||!S.nominees.length||S.nominees.includes(v));
+   case'baldr':return v==='reveal'||v==='no'}return false}
+ act(pid,v){if(!this.valid(pid,v)||A()[pid]!==undefined)return;A()[pid]=v;if(S.night.tent)delete S.night.tent[pid];
+  const s=step(),acts=ST[s].act();
+  if(acts.every(id=>A()[id]!==undefined)){
+   if(s==='wolves'){const vs=acts.map(id=>A()[id]);if(!vs.every(x=>x===vs[0])&&S.night.tries<2){S.night.tries++;acts.forEach(id=>delete A()[id]);S.night.wolfMsg=`I valgte forskellige ofre. Bliv enige i jeres chat – forsøg ${S.night.tries+1} af 3.`;S.botAt=Date.now()+1500;return this.broadcast()}}
+   if(s==='born'){const vs=acts.map(id=>A()[id]);if(!vs.every(x=>x===vs[0])&&(S.night.btries||0)<1){S.night.btries=1;acts.forEach(id=>delete A()[id]);S.night.bornMsg='I valgte forskellige. Prøv igen – I skal vælge den samme.';return this.broadcast()}}
+   return this.next()}
+  this.broadcast()}
+ next(){const st=ST[step()];if(st&&st.end&&!S.done[key()]){S.done[key()]=1;st.end()}
+  S.si++;if(S.si>=S.seq.length){const n={intro:'day1',day1:'night',night:'day',day:'night'}[S.seqName];if(n==='night')S.round++;S.seqName=n;S.seq=SEQ[n].filter(x=>x!=='nominate'||S.nominate);S.si=0}
+  this.enter()}
+ enter(){const id=step(),s=ST[id];S.phase=NIGHT.has(id)||(id==='thor'&&S.seqName==='night')?'night':'day';S.fake=0;this.pv={};
+  if(s.enter)s.enter();
+  if(S.seqName!=='intro'&&id!=='thor'&&S.seq[S.si+1]!=='thor'&&id!=='baldr'&&S.round>0)checkWin();
+  if(S.phase==='end')return this.broadcast();
+  if(s.act&&!s.act().length){if(S.nifl&&s.role&&inGame(s.role)){S.fake=Date.now()+3500+rnd(4000);return this.broadcast()}return this.next()}
+  S.botAt=Date.now()+1400+rnd(1800);if(['intro','ting'].includes(id))this.botChat();this.broadcast()}
+ tick(){if(!S||!S.code)return;if(S.fake&&Date.now()>S.fake){S.fake=0;return this.next()}
+  if(S.botAt&&Date.now()>S.botAt&&S.phase!=='lobby'&&S.phase!=='end'){S.botAt=0;this.bots()}}
+ bots(){const s=ST[step()];if(!s.act)return;const before=key();
+  for(const id of s.act()){const p=P(id);if(!p||!p.bot||A()[id]!==undefined)continue;if(key()!==before)return;
+   const others=alive().filter(q=>q.id!==id).map(q=>q.id);let v;
+   switch(step()){case'meet':S.seen[id]=true;v=true;break;case'heimdal':case'odintyr':case'lokeinfo':case'fenris':v=true;break;
+    case'udgard':{const wi=S.middle.findIndex(WOLF);v=wi>=0?wi:rnd(2);break}
+    case'freja':v=shuffle(alive().map(q=>q.id)).slice(0,2);break;
+    case'odin':if(!S.night.odinLook)S.night.odinLook=pick(others);v=true;break;
+    case'wolves':{const t=aliveWolves().map(w=>A()[w]||S.night.tent&&S.night.tent[w]).find(Boolean);v=t||pick(alive().filter(q=>!isW(q)).map(q=>q.id));break}
+    case'born':{const t=alive().filter(q=>BORN(q.role)).map(q=>A()[q.id]||S.night.tent&&S.night.tent[q.id]).find(Boolean);v=t||pick(alive().filter(q=>!BORN(q.role)).map(q=>q.id));break}
+    case'idun':v=rnd(2)?'save':'no';break;case'aelde':case'thor':v=rnd(3)?'none':pick(others);break;
+    case'jaette':v='none';break;case'frigg':v='no';break;case'baldr':v='reveal';break;case'nominate':v=rnd(2)?pick(others):'none';break;
+    case'vote':{const o=S.nominate&&S.nominees.length?S.nominees.filter(x=>x!==id):others;v=o.length?pick(o):null;break}
+    default:v=pick(others)}
+   if(v===null||v===undefined)continue;this.act(id,v)}}
+ botChat(){const L=step()==='intro'?['Hej, jeg er smed i Asgård. Helt almindelig.','Jeg hedder %n og passer gederne.','Jeg siger ikke så meget i dag 🤐','Godmorgen! Jeg er byens digter.']:['Jeg synes, %x var lidt for stille i går…','Det var IKKE mig!','Hvorfor kigger %x sådan på mig? 🤨','Lad os stemme på %x.'];
+  alive().filter(p=>p.bot).slice(0,3).forEach((p,i)=>setTimeout(()=>{if(!p.alive||S.phase!=='day')return;const o=pick(alive().filter(q=>q.id!==p.id));S.chat.push({f:p.name,t:pick(L).replace('%n',p.name).replace('%x',o?o.name:'nogen')});this.broadcast()},1500+i*1700))}
+ start(){const d=shuffle(deck());S.start=[];S.players.forEach((p,i)=>{p.role=p.believed=d[i];p.alive=true;p.revealed=false;p.inherited=false;S.start.push(d[i])});S.middle=d.slice(S.players.length);
+  Object.assign(S,{used:{},night:{tent:{}},lovers:[],lokeId:null,lokeTarget:null,lokePending:false,mimer:null,act:{},done:{},chat:[],wolf:[],winner:null,thorQ:[],verdict:null,seen:{},dealt:false,fenrisWake:false,bornActive:false,baldrUsed:false,nominees:[],round:0});
+  S.seqName='intro';S.seq=[...SEQ.intro];S.si=0;log('Spillet er startet.');this.enter()}
+ again(){S.phase='lobby';S.winner=null;S.seq=[];S.si=0;S.dealt=false;S.players.forEach(p=>{p.role=p.believed=null;p.alive=true;p.revealed=false});S.chat=[];S.wolf=[];S.help={};this.lastModel={};this.broadcast()}
+ addBot(){if(S.players.length>=22)return;const used=new Set(S.players.map(p=>p.name));const n=BOTN.find(x=>!used.has(x))||'Testspiller '+uid().slice(0,3);S.players.push({id:'b'+uid(),name:n,bot:true,alive:true})}
+ kick(id){const p=P(id);if(!p)return;if(!p.bot&&p.key){bus.send(privName(S.code,p.key),{t:'kick',from:'host'});const c=this.chans[id];setTimeout(()=>c&&c.off(),2000);delete this.chans[id]}S.players=S.players.filter(q=>q.id!==id);log(`${p.name} blev fjernet.`)}
+ /* --- det, eleverne må se --- */
+ pub(){const st=ST[step()];return{t:'pub',from:'host',code:S.code,hostKey:S.hostPub,phase:S.phase,step:S.phase==='lobby'?'':step(),round:S.round,intro:S.seqName==='intro',
+  title:st&&S.phase!=='lobby'?st.t:'',nar:st&&S.phase!=='lobby'?st.nar():'',dealt:S.dealt,nifl:S.nifl,
+  players:S.players.map(p=>({id:p.id,name:p.name,alive:p.alive!==false,role:p.revealed?p.role:null,mi:S.mimer===p.id})),
+  chat:S.chat.slice(-80),verdict:step()==='verdict'&&S.verdict?S.verdict.counts:null,winner:S.winner}}
+ model(pid){const p=P(pid);if(!p)return null;const s=step(),st=ST[s],live=S.phase!=='lobby'&&S.phase!=='end';
+  const acts=live&&st&&st.act?st.act():[],mine=acts.includes(pid)&&!S.fake;
+  let note='';if(mine&&S.dealt&&p.believed!==p.role){note=`Jætteungen har byttet dit kort! Du er nu ${rn(p.role)}.`;p.believed=p.role}
+  if(p.inherited&&!S.nifl&&p.id===S.lokeId)note=note||'';
+  const m={t:'you',from:'host',id:pid,name:p.name,alive:p.alive!==false,card:S.dealt?p.believed:null,seen:!!S.seen[pid],help:!!S.help[pid],mine,done:A()[pid]!==undefined,sk:live?key():'',step:live?s:'',note,info:{}};
+  if(S.dealt&&p.alive&&isW(p))m.wolves=S.players.filter(q=>isW(q)&&q.id!==pid).map(q=>q.id);
+  if(S.dealt&&BORN(p.role))m.born=S.players.filter(q=>BORN(q.role)&&q.id!==pid).map(q=>q.id);
+  if(S.lovers.includes(pid))m.lover=S.lovers.find(x=>x!==pid);
+  if(p.inherited&&p.id===S.lokeId&&!S.lokePending)m.loke=p.role;
+  if(m.wolves&&WCHAT.has(s)&&live){m.wchat=S.wolf.slice(-60)}
+  if(mine){const n=S.night,I=m.info;
+   switch(s){case'udgard':I.middle=S.middle;I.wi=S.middle.findIndex(WOLF);break;
+    case'heimdal':I.odin=(S.players.find(q=>q.role==='odin')||{}).id;break;
+    case'odintyr':I.tyr=(S.players.find(q=>q.role==='tyr')||{}).id;break;
+    case'odin':if(n.odinLook){I.look=n.odinLook;I.wolf=isW(P(n.odinLook))}break;
+    case'wolves':I.picks=Object.fromEntries(aliveWolves().map(w=>[w,{c:A()[w]||null,t:n.tent&&n.tent[w]||null}]));I.msg=n.wolfMsg||'';break;
+    case'born':I.picks=Object.fromEntries(alive().filter(q=>BORN(q.role)).map(w=>[w.id,{c:A()[w.id]||null,t:n.tent&&n.tent[w.id]||null}]));I.msg=n.bornMsg||'';break;
+    case'idun':case'aelde':I.victim=n.victim||null;break;
+    case'fenris':I.three=n.three||[];break;
+    case'frigg':I.count=n.friggCount;I.used=!!S.used.frigg;break;
+    case'lokeinfo':I.role=p.role;break;
+    case'vote':I.opts=(S.nominate&&S.nominees.length?S.nominees:alive().map(q=>q.id)).filter(x=>x!==pid);break}}
+  return m}
+ sendModel(pid,force){const p=P(pid);if(!p||p.bot||!p.key)return;const m=this.model(pid),j=JSON.stringify(m);if(!force&&this.lastModel[pid]===j)return;this.lastModel[pid]=j;bus.send(privName(S.code,p.key),m)}
+ broadcast(){if(S.code){bus.send(pubName(S.code),this.pub());S.players.forEach(p=>this.sendModel(p.id))}this.render();this.persist()}
+ /* --- visning --- */
+ render(){const r=this.root,f=document.activeElement,inR=f&&r.contains(f),fid=inR&&f.id,fv=inR&&f.value;
+  r.innerHTML=`<div class="hd"><a class="logo" href="/laerer/varulv">Varulv</a><span class="role">Skjald (lærer)</span><span class="sp"></span>${S.code?`<span class="hchip">Kode <b>${esc(S.code)}</b></span>`:''}${!DEMO&&S.code?`<span class="hchip" title="Forbindelse">${this.conn===false?'⚠️ Ingen forbindelse':'● Online'}</span>`:''}</div><div class="bd">${this.flash?`<p class="err">${esc(this.flash)}</p>`:''}${this.helpBanner()}${this.body()}</div>${this.modalHTML()}`;
+  r.querySelectorAll('.chat').forEach(c=>c.scrollTop=c.scrollHeight);if(fid){const e=r.querySelector('#'+CSS.escape(fid));if(e){e.focus();if(fv!=null&&e.value!==undefined)e.value=fv}}}
+ helpBanner(){const h=Object.entries(S.help);return h.length?`<section class="panel helpb" style="margin-bottom:18px"><h3>🙋 Brug for hjælp</h3><div class="chips">${h.map(([id,x])=>`<span class="chip">${nm(id)} · ${esc(x.t)} · ${esc(x.st)} <button class="sec sm" data-helped="${id}">Hjulpet ✔</button></span>`).join('')}</div><p class="small mut">Skriv privat til eleven i Teams, så de andre ikke opdager noget.</p></section>`:''}
+ modalHTML(){const r=this.modal;if(!r)return'';return modalBox(r)}
+ body(){if(!S.code)return `<section class="panel"><h2>Opretter spillet …</h2><p class="mut">Et øjeblik.</p></section>`;
+  if(S.phase==='lobby')return this.lobby();
+  if(this.view!=='skjald'&&P(this.view))return `<p class="row"><button class="sec" data-v="skjald">← Tilbage til skjaldens skærm</button><span class="mut small">Du ser ${nm(this.view)}s skærm (testspiller) og kan handle for den.</span></p>`+stuHTML(this.pub(),this.model(this.view),this.pv,true);
+  return this.game()}
+ lobby(){const n=S.players.length,err=setupErr(),url=`${location.origin}/varulv/?kode=${encodeURIComponent(S.code)}`;let qr='';try{const q=qrcode(0,'M');q.addData(url);q.make();qr=q.createSvgTag({cellSize:4,margin:1})}catch(e){}
+  return `<div class="grid two"><section class="panel"><div class="share">${qr?`<div class="qr">${qr}</div>`:''}<div><p class="mut">Eleverne går ind på <b>${esc(location.host)}</b> og skriver koden:</p><div class="code">${esc(S.code)}</div><p class="small"><a href="${esc(url)}${DEMO?'&demo':''}" target="_blank" rel="noopener" style="color:var(--mut)">Åbn en elev-fane</a></p></div></div>
+   <h3 style="margin-top:16px">Spillere (${n})</h3>${n?`<div class="chips">${S.players.map(p=>`<span class="chip">${esc(p.name)}${p.bot?' <span class="mut small">(test)</span>':''} <button class="sec sm" data-kick="${p.id}" aria-label="Fjern ${esc(p.name)}">×</button></span>`).join('')}</div>`:'<p class="mut">Ingen elever endnu.</p>'}
+   <div class="row" style="margin-top:12px"><button class="sec" data-do="bots">+ Fyld op med testspillere</button><button class="sec" data-do="bot1">+ 1 testspiller</button></div>
+   <h3 style="margin-top:18px">Variant</h3><label class="chk"><input type="checkbox" data-f="nifl" ${S.nifl?'checked':''}><span><b>Niflheims Tåge</b> – døde spilleres kort vises ikke før spillets slutning (dog altid den sidste varulv og Tyr).</span></label>
+   <label class="chk" style="margin-top:8px"><input type="checkbox" data-f="nominate" ${S.nominate?'checked':''}><span><b>Nominering</b> – før Dommen nominerer eleverne, hvem der kan stemmes på. Gør spillet lidt hurtigere.</span></label>
+   <p class="${err?'err':'ok'}" style="margin-top:18px">${err||`✔ Klar: ${deck().length} kort til ${n} spillere.`}</p><button data-do="start" ${err?'disabled':''}>Start spillet</button></section>
+   <section class="panel"><div class="row" style="justify-content:space-between"><h2>Roller</h2><button class="sec sm" data-do="suggest" ${n<6?'disabled':''}>Foreslå roller</button></div><p class="small mut">Tryk på et kort for at se, hvad det gør. Nye spillere: brug få forskellige roller. <button class="sec sm" data-info="mimer">Mimers Hoved</button></p>
+   <div class="roles">${TILES.map(r=>{const R=r==='born'?{n:'Tjalfe & Røskva',min:12}:ROLES[r],c=S.counts[r]||0,mx=r==='born'?1:(ROLES[r].max||1),off=n&&n<R.min;return`<div class="rc ${off&&!c?'off':''}"><button class="imgbtn" data-info="${r==='born'?'tjalfe':r}" aria-label="Forklaring: ${R.n}"><img src="${IMG(r==='born'?'tjalfe':r)}" alt=""></button><div class="small">${R.n}</div><div class="mut small">min. ${R.min}${r==='born'?' · 2 kort':''}</div>
+    <div class="cnt"><button class="sec sm" data-cnt="${r}" data-d="-1" ${c?'':'disabled'} aria-label="Færre ${R.n}">−</button><b>${c}</b><button class="sec sm" data-cnt="${r}" data-d="1" ${c>=mx?'disabled':''} aria-label="Flere ${R.n}">+</button></div></div>`}).join('')}</div></section></div>`}
+ game(){const s=ST[step()],acts=s.act&&S.phase!=='end'?s.act():[],meet=step()==='meet';
+  const sec=[S.lovers.length&&`❤ Forelskede: ${S.lovers.map(nm).join(' & ')}`,S.lokeTarget&&`Loke (${nm(S.lokeId)}) venter på: ${nm(S.lokeTarget)}`,S.middle.length&&S.dealt&&`Kort i midten: ${S.middle.map(rn).join(', ')}`,
+   S.phase==='night'&&S.night.victim!==undefined&&`Varulvenes offer: ${S.night.victim?nm(S.night.victim):'ingen'}${S.night.saved?' (reddet af Idun)':''}${S.night.hsaved?' (reddet af Høder)':''}`,S.phase==='night'&&S.night.odinLook&&`Odin så på: ${nm(S.night.odinLook)}`,
+   S.phase==='night'&&S.night.aelde&&`Ælde vælger: ${nm(S.night.aelde)}`,S.night.born&&`Menneskebørnene vil dræbe: ${nm(S.night.born)}`,S.fenrisWake&&'Fenrisulven vågner næste nat',
+   `Brugt: Idun ${S.used.idun?'✔':'–'} · Ælde ${S.used.aelde?'✔':'–'}${inGame('jaetteunge')?` · Jætteunge ${S.used.jaette?'✔':'–'}`:''}${inGame('frigg')?` · Frigg ${S.used.frigg?'✔':'–'}`:''}${inGame('baldr')?` · Baldr ${S.baldrUsed?'✔':'–'}`:''}`].filter(Boolean);
+  const votes=['vote','mimer','nominate'].includes(step())?`<p class="small mut">Stemmer: ${Object.entries(A()).map(([f,t])=>`${nm(f)} → ${t==='none'?'ingen':nm(t)}`).join(', ')||'ingen endnu'}</p>`:'';
+  const vc=step()==='verdict'&&S.verdict?`<p class="small">Optælling: ${Object.entries(S.verdict.counts).map(([id,c])=>`${nm(id)} ${c}`).join(' · ')||'ingen stemmer'}</p>`:'';
+  const bots=S.players.filter(p=>p.bot);
+  return `<div class="grid two"><section class="panel ${S.phase==='night'?'night':''}">
+   ${S.phase==='end'?endBox(S.winner,S.players.map(p=>({name:p.name,role:p.role,alive:p.alive})))+`<div class="row" style="margin-top:14px"><button data-do="again">Spil igen med de samme</button><button class="sec" data-do="newgame">Nyt spil med ny kode</button></div>`:`<p class="mut small">${S.seqName==='intro'?'Den indledende runde':`Runde ${S.round}`} · ${S.phase==='night'?'Natten':'Dagen'}</p><h2>${s.t}</h2>
+   <p class="mut small">Læs højt for eleverne (de ser også teksten):</p><div class="scroll-text">${s.nar()}</div><div style="margin-top:8px">${sayBtn('nar','🔊 Lad computeren læse op')}</div>
+   ${step()==='mimer'?mimerBox():''}
+   ${S.fake?`<p class="mut small" style="margin-top:14px">Rollen er ikke længere i spil – skjalden lader som om, den vågner, så ingen kan regne det ud.</p>`:''}
+   ${acts.length?`<h3 style="margin-top:16px">Venter på</h3><div class="chips">${acts.map(id=>`<span class="chip">${A()[id]!==undefined?'<span class="ok">✔</span>':meet&&S.seen[id]?'👁':'…'} ${nm(id)}${known(P(id))?` (${rn(P(id).role)})`:''}</span>`).join('')}</div>${meet?'<p class="small mut">… = ikke vendt · 👁 = læser kortet · ✔ = har set kortet</p>':''}`:''}
+   ${votes}${vc}<div class="row" style="margin-top:16px"><button data-do="next">${acts.length&&!S.fake?'Spring videre':'Næste trin →'}</button></div>`}
+   <h3 style="margin-top:20px">Hemmelig viden (kun skjalden)</h3><ul class="small">${sec.map(x=>`<li>${x}</li>`).join('')}</ul></section>
+   <section class="panel"><h3>Alle roller</h3>${S.players.every(known)?'':'<p class="mut small">Du ser hver elevs rolle, når eleven har vendt sit kort.</p>'}<table><tbody>${S.players.map(p=>`<tr><td>${known(p)?`<button class="imgbtn" data-info="${p.role}" aria-label="Forklaring: ${rn(p.role)}"><img src="${IMG(p.role)}" alt=""></button>`:'🂠'}</td><td>${esc(p.name)}${p.bot?' <span class="mut small">(test)</span>':''}${S.mimer===p.id?' '+MI:''}${S.help[p.id]?' 🙋':''}</td><td>${known(p)?`<span class="tag ${isW(p)?'ulv':''}" data-tinfo="${p.role}" style="cursor:pointer">${rn(p.role)}${p.inherited?' (Loke)':''}${p.believed&&p.believed!==p.role?` (tror ${rn(p.believed)})`:''}</span>`:'<span class="mut">?</span>'}</td><td>${meet?(A()[p.id]!==undefined?'<span class="ok">✔ set</span>':S.seen[p.id]?'👁 læser':'🂠 ikke vendt'):''}</td><td>${p.alive?'lever':'☠'}</td></tr>`).join('')}</tbody></table>
+   ${bots.length?`<label style="margin-top:14px">Se en testspillers skærm<select data-f="view"><option value="skjald">–</option>${bots.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></label><p class="small mut">Testspillere handler selv efter et par sekunder, men du kan også handle for dem.</p>`:''}</section>
+   <section class="panel">${chatBox(S.chat,'day',true,'Tinget (chat for alle)',this.emoOpen)}</section>
+   <section class="panel">${chatBox(S.wolf,'wolfsk',false,'Varulvenes hvisken',{})}<h3 style="margin-top:14px">Logbog</h3><div class="log">${S.log.map(l=>`<div>${esc(l)}</div>`).join('')}</div><div class="row" style="margin-top:10px"><button class="sec sm" data-do="newgame">Afslut og start nyt spil</button></div></section></div>`}
+ change(e){const t=e.target;if(t.dataset.f==='nifl'){S.nifl=t.checked;this.broadcast()}else if(t.dataset.f==='nominate'){S.nominate=t.checked;this.broadcast()}else if(t.dataset.f==='view'){this.view=t.value;this.pv={};this.render()}}
+ submit(e){e.preventDefault();const f=e.target,inp=f.querySelector('input'),t=inp&&inp.value.trim();if(!t)return;inp.value='';
+  if(this.view!=='skjald'&&P(this.view)){this.onPriv(this.view,{t:f.dataset.chat==='wolf'?'wchat':'chat',from:'stu',text:t});return}
+  S.chat.push({f:'Skjalden',sk:1,t:t.slice(0,300)});this.broadcast()}
+ click(e){const tg=e.target.closest('[data-tinfo]');if(tg){this.modal=tg.dataset.tinfo;return this.render()}if(e.target.classList.contains('modal')){this.modal=null;return this.render()}
+  const b=e.target.closest('button');if(!b||(b.type==='submit'&&b.form))return;
+  if(emoClick(b,this.root,this.emoOpen))return;
+  if(b.dataset.info){this.modal=b.dataset.info;return this.render()}if(b.dataset.close){this.modal=null;return this.render()}
+  if(b.dataset.say){speak(b.dataset.say==='info'?`${ROLES[this.modal].n}. ${ROLES[this.modal].d}`:this.view!=='skjald'&&b.dataset.say==='card'?(()=>{const p=P(this.view);return `Du er ${rn(p.believed)}. ${ROLES[p.believed].d}`})():ST[step()].nar(),this.root);return}
+  if(this.view!=='skjald'&&P(this.view)&&!b.dataset.v){const m=stuClick(b,this.pv,this.model(this.view));if(m)this.onPriv(this.view,{...m,from:'stu',sk:key()});return this.render()}
+  if(b.dataset.v){this.view=b.dataset.v;return this.render()}
+  if(b.dataset.helped){delete S.help[b.dataset.helped];return this.broadcast()}
+  if(b.dataset.kick){this.kick(b.dataset.kick);return this.broadcast()}
+  if(b.dataset.cnt){const r=b.dataset.cnt,mx=r==='born'?1:(ROLES[r].max||1);S.counts[r]=Math.max(0,Math.min(mx,(S.counts[r]||0)+ +b.dataset.d));return this.broadcast()}
+  switch(b.dataset.do){case'bots':{const want=Math.max(8,S.players.length+1);while(S.players.length<Math.min(22,want))this.addBot();return this.broadcast()}
+   case'bot1':this.addBot();return this.broadcast();case'suggest':suggest();return this.broadcast();case'start':if(!setupErr())this.start();return;
+   case'next':return this.next();case'again':return this.again();
+   case'newgame':{this.modalConfirm=true;if(!this.root.querySelector('#ng')){const d=document.createElement('div');d.className='modal';d.id='ng';d.innerHTML=`<div class="mbox" style="grid-template-columns:1fr"><h2>Start et nyt spil?</h2><p>Eleverne skal gå ind med en ny kode. Det nuværende spil afsluttes.</p><div class="row"><button data-do="ngyes">Ja, nyt spil</button><button class="sec" data-do="ngno">Fortryd</button></div></div>`;this.root.appendChild(d)}return}
+   case'ngyes':store.set('varulv-aktiv','');bus.send(pubName(S.code),{t:'closed',from:'host',code:S.code});mountHost();return;case'ngno':return this.render()}}
+}
+
+/* ---------- fælles visningsdele ---------- */
+function modalBox(r){const R=ROLES[r];if(!R)return'';return `<div class="modal" data-close="1"><div class="mbox" role="dialog" aria-modal="true" aria-label="${R.n}"><div class="card" style="width:min(220px,55vw)"><img src="${IMG(r)}" alt=""></div><div><h2>${R.n}</h2>
+ <p class="small mut">${R.bonus?'Bonuskort – altid med':`${R.team==='ulv'?'<span class="tag ulv">Varulvenes hold</span>':'<span class="tag">Asernes hold</span>'} · min. ${R.min} spillere`}</p><p>${R.d}</p><div class="row">${sayBtn('info')}<button class="sec" data-close="1">Luk</button></div><span class="sayErr small mut"></span></div></div></div>`}
+function mimerBox(){return `<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:10px 0"><button class="imgbtn" data-info="mimer" style="width:130px" aria-label="Forklaring: Mimers Hoved"><img src="${IMG('mimer')}" alt="Mimers Hoved" style="width:130px;border-radius:10px;border:3px solid #f3ead9"></button><p style="flex:1;min-width:180px;margin:0">Bæreren af Mimers Hoved har <b>to stemmer</b> i alle afstemninger. Dør bæreren, går hovedet videre til næste spiller.</p></div>`}
+function chatBox(list,id,canWrite,title,emoOpen){return `<div><h3>${title}</h3><div class="chat">${list.map(m=>`<p class="${m.sk?'sk':''}"><b>${esc(m.f)}:</b> ${esc(m.t)}</p>`).join('')||'<p class="mut">Ingen beskeder endnu.</p>'}</div>
+ ${canWrite?`<form class="row" style="margin-top:8px" data-chat="${id}"><button type="button" class="sec emo-t" data-emo="${id}" aria-label="Vælg emoji" aria-expanded="${!!emoOpen[id]}">😊</button><input id="${id}In" autocomplete="off" maxlength="300" placeholder="Skriv en besked…" aria-label="Besked"><button>Send</button></form>
+ <div class="emo" data-emobox="${id}" ${emoOpen[id]?'':'hidden'}>${EMO.map(e=>`<button type="button" data-addemo="${id}" aria-label="${e}">${e}</button>`).join('')}</div>`:''}</div>`}
+function emoClick(b,root,open){if(b.dataset.emo){const id=b.dataset.emo,o=!open[id];open[id]=o;const box=root.querySelector(`[data-emobox="${id}"]`);if(box)box.hidden=!o;b.setAttribute('aria-expanded',o);return true}
+ if(b.dataset.addemo){const i=root.querySelector('#'+b.dataset.addemo+'In');if(!i)return true;const a=i.selectionStart??i.value.length,z=i.selectionEnd??a;i.value=i.value.slice(0,a)+b.textContent+i.value.slice(z);i.focus();const c=a+b.textContent.length;i.setSelectionRange(c,c);return true}return false}
+function endBox(w,ps){const t={aser:'Aserne vinder! Alle varulve er døde, og Ragnarok er afværget.',ulve:'Varulvene vinder! Ragnarok er kommet over Asgård.',lovers:'De elskende vinder! Kun de to er tilbage.'}[w]||'';
+ return `<h2>Spillet er slut</h2><div class="result">${t}</div><div class="roles" style="margin-top:14px">${ps.map(p=>`<div class="rc ${p.alive?'':'off'}">${p.role?`<img src="${IMG(p.role)}" alt="${esc(rn(p.role))}">`:''}<div class="small">${esc(p.name)}</div><div class="mut small">${esc(rn(p.role))}${p.alive?'':' ☠'}</div></div>`).join('')}</div>`}
+
+/* ---------- elevens skærm (bruges både af eleven og af lærerens testspiller-visning) ---------- */
+function stuHTML(pub,you,L,preview){
+ if(!pub||!you)return `<section class="panel"><p class="mut">Forbinder …</p></section>`;
+ const N=id=>{const p=pub.players.find(q=>q.id===id);return p?esc(p.name):'–'};const me=pub.players.find(p=>p.id===you.id)||{};
+ if(pub.phase==='lobby')return `<section class="panel" style="max-width:560px;margin:auto;text-align:center"><h2>Velkommen, ${esc(you.name)}</h2><p>Du er med i spillet <b>${esc(pub.code)}</b>.</p><div class="card back" style="margin:20px auto">ᚹᚨᚱᚢᛚᚠ</div><p class="mut">Venter på, at skjalden starter … (${pub.players.length} spillere)</p>${helpBtn(you)}</section>`;
+ const night=pub.phase==='night',show=L.show&&you.card;
+ let cardBtns='';if(you.card){cardBtns=!show?`<button data-do="flip">Se dit kort</button>`:(pub.step==='meet'&&you.mine&&!you.done)?`<button data-act="ok">Jeg har set mit kort</button>${sayBtn('card')}`:`<button class="sec sm" data-do="flip">Skjul mit kort</button>${sayBtn('card')}`}
+ const R=you.card&&ROLES[you.card];
+ const cardArea=!you.card?`<div style="display:grid;justify-items:center;gap:10px"><div class="card back">ᚹᚨᚱᚢᛚᚠ</div><p class="mut small" style="text-align:center;max-width:260px">Kortene bliver delt ud, når skjalden møder alle.</p>${helpBtn(you)}</div>`
+  :`<div style="display:grid;justify-items:center;gap:10px">${show?`<div class="card"><img src="${IMG(you.card)}" alt="${R.n}"></div>`:'<div class="card back">Dit kort</div>'}<div class="row" style="justify-content:center">${cardBtns}</div>
+  ${show?`<div style="max-width:300px;text-align:center"><b>Du er ${R.n}</b><p class="small" style="margin:4px 0">${R.d}</p>${you.wolves?`<p class="small"><b>Dine varulve-fæller:</b> ${you.wolves.map(N).join(', ')||'Du er den eneste varulv.'}</p>`:''}${you.born?`<p class="small"><b>Dit andet menneskebarn:</b> ${you.born.map(N).join(', ')}</p>`:''}${you.loke?`<p class="small"><b>Du var Loke</b> og har overtaget rollen.</p>`:''}</div>`:''}
+  ${me.mi&&you.alive?`<div style="display:flex;gap:12px;align-items:center;max-width:300px;border-top:1px solid var(--line);padding-top:12px"><button class="imgbtn" data-info="mimer" style="width:90px;flex:none" aria-label="Forklaring: Mimers Hoved"><img src="${IMG('mimer')}" alt="Mimers Hoved" style="width:90px;border-radius:8px;border:3px solid #f3ead9"></button><p class="small" style="margin:0"><b>Du bærer Mimers Hoved.</b> Din stemme tæller dobbelt i alle afstemninger.</p></div>`:''}
+  ${you.lover?`<p class="small">❤ Du er forelsket i <b>${N(you.lover)}</b>. Dør den ene, dør den anden.</p>`:''}<span class="sayErr small mut"></span>${helpBtn(you)}</div>`;
+ let main;
+ if(pub.phase==='end')main=endBox(pub.winner,pub.players);
+ else if(!you.alive&&!you.mine)main=`<h2>Du er faldet ☠</h2><p>Du må ikke længere skrive i chatten eller afsløre noget. Følg med i, hvordan det går.</p><div class="scroll-text">${pub.nar}</div>`;
+ else if(night&&!you.mine)main=`<h2>Natten</h2><p style="font-size:20px">Asgård sover … 🌙</p><p class="mut">Vent her. Hvis det bliver din tur, dukker din opgave op på skærmen. Sig ikke noget i Teams om, hvad du laver nu.</p>`;
+ else main=`<p class="mut small">${pub.intro?'Den indledende runde':`Runde ${pub.round}`}</p><h2>${esc(pub.title)}</h2><div class="scroll-text">${pub.nar}</div><div style="margin-top:8px">${sayBtn('nar','🔊 Læs teksten op')}</div>${pub.step==='mimer'?mimerBox():''}${pub.verdict?`<p class="small" style="margin-top:10px">Stemmer: ${Object.entries(pub.verdict).map(([id,c])=>`${N(id)} ${c}`).join(' · ')||'ingen'}</p>`:''}<div style="margin-top:14px">${you.mine?actionFor(pub,you,L,N):''}</div>`;
+ const canDay=you.alive&&pub.phase==='day',wolfChat=you.wchat;
+ return `<div class="grid two"><section class="panel ${night?'night':''}">${main}</section><section class="panel">${cardArea}</section>
+  <section class="panel">${wolfChat?chatBox(you.wchat,'wolf',true,'Varulvenes hvisken 🐺',L.emo||(L.emo={})):chatBox(pub.chat,'day',canDay,'Tinget',L.emo||(L.emo={}))}</section>
+  <section class="panel"><h3>Spillerne</h3><div class="chips">${pub.players.map(p=>{const mine=p.id===you.id,mate=you.wolves&&you.wolves.includes(p.id);return `<span class="chip ${p.alive?'':'dead'}">${esc(p.name)}${mine?' (dig)':''}${p.role&&!mine?` · ${rn(p.role)}`:mate&&!p.role?' · Varulv':''}${p.mi?' '+MI:''}${you.lover===p.id?' ❤':''}</span>`}).join('')}</div><p class="mut small" style="margin-top:8px">${MI} = bærer Mimers Hoved (tæller dobbelt)</p></section></div>`}
+function helpBtn(you){return you.help?`<div class="result small" style="margin-top:12px;font-size:16px">🙋 Læreren har fået besked og kommer til dig. <button class="sec sm" data-do="help">Fortryd</button></div>`:`<button class="sec" data-do="help" style="margin-top:12px">🙋 Jeg har brug for hjælp</button>`}
+function pickList(pub,you,L,{multi=0,self=false,only,exclude=[]}={}){const cur=L.sel??(multi?[]:null);const list=pub.players.filter(p=>p.alive&&(self||p.id!==you.id)&&(!only||only.includes(p.id))&&!exclude.includes(p.id));
+ return `<div class="picks">${list.map(p=>{const on=multi?(cur||[]).includes(p.id):cur===p.id;return `<button class="pick ${on?'on':''}" data-pick="${p.id}" data-multi="${multi}">${esc(p.name)}${p.id===you.id?' (dig)':''}</button>`}).join('')}</div>`}
+function actionFor(pub,you,L,N){const I=you.info||{},sel=L.sel,note=you.note?`<p class="result small" style="font-size:16px">${esc(you.note)}</p>`:'';
+ if(you.done)return note+`<p class="ok">✔ Du har handlet. Venter på de andre …</p>`;
+ const one=(txt,btn='Vælg',o={})=>`<p>${txt}</p>${pickList(pub,you,L,o)}<button data-act="sel" ${sel?'':'disabled'}>${btn}</button>`;
+ switch(you.step){
+  case'meet':return L.show?`<p>Læs dit kort, og tryk så på <b>Jeg har set mit kort</b>.</p>`:`<p>Pas på, at ingen kigger med på din skærm. Tryk på <b>Se dit kort</b> ved dit kort.</p>`;
+  case'udgard':return `<p>Du er <b>Udgårdsloke</b>. Byt dit kort med et af de to kort i midten.${I.wi>=0?' <b>Der er en varulv imellem – den skal du tage.</b>':''}</p><div class="mid">${I.middle.map((r,i)=>`<div><div class="card"><img src="${IMG(r)}" alt="${rn(r)}"></div><b>${rn(r)}</b><button data-act="v${i}" ${I.wi>=0&&I.wi!==i?'disabled':''}>Tag ${rn(r)}</button></div>`).join('')}</div>`;
+  case'heimdal':return `<p>Odin er: <b>${N(I.odin)}</b>. Pas godt på ham.</p><button data-act="ok">Forstået</button>`;
+  case'odintyr':return `<p>Tyr er: <b>${N(I.tyr)}</b>.</p><button data-act="ok">Forstået</button>`;
+  case'freja':return `<p>Vælg to spillere, der skal være forelskede (du må gerne vælge dig selv).</p>${pickList(pub,you,L,{multi:2,self:true})}<button data-act="sel" ${(sel||[]).length===2?'':'disabled'}>Forbind deres hjerter ❤</button>`;
+  case'loke':return one('Peg på én spiller. Dør vedkommende, overtager du rollen.');
+  case'lokeinfo':return `<p>Den spiller, du pegede på, er død. Du er nu <b>${rn(I.role)}</b>.</p><div class="card" style="width:140px"><img src="${IMG(I.role)}" alt=""></div><button data-act="ok" style="margin-top:10px">Forstået</button>`;
+  case'fenris':return `<p>Én af disse tre spillere er Odin: <b>${I.three.map(N).join(', ')}</b>.</p><button data-act="ok">Forstået</button>`;
+  case'odin':return I.look?`<div class="result">${N(I.look)} er ${I.wolf?'en VARULV! 🐺':'ikke varulv.'}</div><button data-act="ok" style="margin-top:10px">Luk øjet</button>`:`<p>Udpeg én spiller – du får at vide, om vedkommende er varulv.</p>${pickList(pub,you,L)}<button data-do="look" ${sel?'':'disabled'}>Se</button>`;
+  case'wolves':case'born':{const ex=you.step==='wolves'?[...(you.wolves||[]),you.id]:[...(you.born||[]),you.id];return note+`${I.msg?`<p class="err">${esc(I.msg)}</p>`:''}<p>${you.step==='wolves'?'Bliv enige om ét offer. I kan skrive sammen i jeres chat.':'Bliv enige om, hvem der skal dø i morgen.'}</p><ul class="small">${Object.entries(I.picks||{}).map(([w,x])=>`<li>${N(w)}${w===you.id?' (dig)':''}: ${x.c?'✔ '+N(x.c):x.t?N(x.t)+' (ikke bekræftet)':'vælger …'}</li>`).join('')}</ul>${pickList(pub,you,L,{exclude:ex})}<button data-act="sel" ${sel?'':'disabled'}>Bekræft</button>`}
+  case'hoder':return note+one('Ræk hånden ud i mørket: Peg på en spiller. Er det varulvenes offer, redder du personen. Du får ikke at vide, om du ramte.','Peg');
+  case'idun':return note+(I.victim?`<p>Varulvene har angrebet <b>${N(I.victim)}</b>${I.victim===you.id?' – det er dig!':''}. Vil du bruge dit æble? (Kun én gang i spillet)</p><div class="row"><button data-act="save">Red med æblet 🍎</button><button class="sec" data-act="no">Lad være</button></div>`:`<p>Ingen blev angrebet i nat.</p><button data-act="no">OK</button>`);
+  case'aelde':return note+`<p>${I.victim?`Varulvene angreb <b>${N(I.victim)}</b>.`:'Varulvene angreb ingen i nat.'} Vil du byde en spiller op til livets sidste dans? (Kun én gang i spillet)</p>${pickList(pub,you,L)}<div class="row"><button data-act="sel" ${sel?'':'disabled'}>Fjern spilleren</button><button class="sec" data-act="none">Ikke i nat</button></div>`;
+  case'jaette':return note+`<p>Vil du bytte rollekort mellem to andre spillere? (Kun én gang i spillet)</p>${pickList(pub,you,L,{multi:2})}<div class="row"><button data-act="sel" ${(sel||[]).length===2?'':'disabled'}>Byt deres kort</button><button class="sec" data-act="none">Ikke i nat</button></div>`;
+  case'frigg':return note+(I.count!==undefined&&I.count!==null?`<div class="result">Der er ${I.count} varulv${I.count===1?'':'e'} tilbage.</div><button data-act="ok" style="margin-top:10px">Forstået</button>`:`<p>Vil du have at vide, hvor mange varulve der er tilbage? (Kun én gang i spillet)</p><div class="row"><button data-do="ask">Ja, vis mig det</button><button class="sec" data-act="no">Ikke i nat</button></div>`);
+  case'thor':return `<p><b>Du er død – men du må slynge Mjølner!</b> Vælg én spiller, der dør med dig.</p>${pickList(pub,you,L)}<div class="row"><button data-act="sel" ${sel?'':'disabled'}>Kast Mjølner ⚡</button><button class="sec" data-act="none">Lad være</button></div>`;
+  case'baldr':return `<p><b>Asgård har stemt dig ud!</b> Du er Baldr – vil du vise dit kort og overleve?</p><div class="row"><button data-act="reveal">Vis mit kort</button><button class="sec" data-act="no">Nej, jeg dør</button></div>`;
+  case'mimer':return `<p><b>Hvem skal bære Mimers Hoved?</b></p>${pickList(pub,you,L,{self:true})}<button data-act="sel" ${sel?'':'disabled'}>Stem</button>`;
+  case'nominate':return `<p>Hvem vil du nominere?</p>${pickList(pub,you,L)}<div class="row"><button data-act="sel" ${sel?'':'disabled'}>Nominér</button><button class="sec" data-act="none">Ingen</button></div>`;
+  case'vote':return `<p>Hvem skal dø? ${pub.players.find(p=>p.id===you.id&&p.mi)?'<b>Din stemme tæller dobbelt.</b>':''}</p>${pickList(pub,you,L,{only:I.opts})}<button data-act="sel" ${sel?'':'disabled'}>Afgiv stemme</button>`}
+ return''}
+/* et klik på elevskærmen -> besked til læreren (eller null) */
+function stuClick(b,L,you){
+ if(b.dataset.pick){const id=b.dataset.pick,m=+b.dataset.multi;if(m){const c=L.sel||[];L.sel=c.includes(id)?c.filter(x=>x!==id):[...c,id].slice(-m)}else L.sel=id;
+  if(you&&(you.step==='wolves'||you.step==='born')&&!m)return{t:'tent',val:id};return null}
+ if(b.dataset.act){const a=b.dataset.act,v=a==='sel'?L.sel:a==='ok'?true:a[0]==='v'&&a.length===2?+a[1]:a;L.sel=null;return{t:'act',val:v}}
+ switch(b.dataset.do){case'flip':L.show=!L.show;return L.show?{t:'flip'}:null;case'help':return{t:'help',on:!(you&&you.help)};
+  case'look':{const v=L.sel;L.sel=null;return{t:'look',val:v}}case'ask':return{t:'ask'}}return null}
+
+/* ---------- ELEV ---------- */
+class Student{
+ constructor(root,o={}){this.root=root;this.demo=!!o.demo;this.L={emo:{}};this.pub=null;this.you=null;this.err='';this.code='';this.modal=null;this.prefill=o.code||'';this.pre=o.name||'';
+  this.h={click:e=>this.click(e),submit:e=>this.submit(e),keydown:e=>{if(e.key==='Escape'&&this.modal){this.modal=null;this.render()}}};for(const k in this.h)root.addEventListener(k,this.h[k]);
+  this.ann=bus.sub('varulv-announce',m=>{if(this.demo&&!this.code&&m.code){this.join(m.code,this.pre)}});
+  this.render();
+  if(!this.demo){try{const j=JSON.parse(sstore.get('varulv-join')||'null');if(j&&j.code&&(!this.prefill||this.prefill===j.code)){this.key=j.key;this.join(j.code,j.name,true)}}catch(e){}}}
+ destroy(){for(const k in this.h)this.root.removeEventListener(k,this.h[k]);this.ann&&this.ann.off();this.ps&&this.ps.off();this.pr&&this.pr.off();clearTimeout(this.jt)}
+ async join(code,name,silent){code=String(code||'').trim().toUpperCase();name=String(name||'').trim().slice(0,20);this.err='';
+  if(!code){this.err='Skriv koden';return this.render()}if(!name){this.err='Skriv dit navn';return this.render()}
+  if(!window.crypto||!crypto.subtle){this.err='Din browser kan ikke bruges til spillet. Prøv Chrome eller Edge.';return this.render()}
+  this.busy=true;this.render();
+  if(sb&&!DEMO){const{data}=await sb.from('varulv_sessions').select('id').eq('code',code).maybeSingle();if(!data){this.busy=false;if(silent)sstore.del('varulv-join');else this.err=`Koden ${code} findes ikke`;return this.render()}}
+  this.code=code;this.name=name;this.key=this.key||secret();this.sent=false;if(!this.demo)sstore.set('varulv-join',JSON.stringify({code,name,key:this.key}));
+  this.ps&&this.ps.off();this.pr&&this.pr.off();
+  this.pr=bus.sub(privName(code,this.key),m=>this.onPriv(m));this.ps=bus.sub(pubName(code),m=>this.onPub(m));await Promise.all([this.pr.ready,this.ps.ready]);
+  bus.send(pubName(code),{t:'hello',from:'stu',code});
+  clearTimeout(this.jt);this.jt=setTimeout(()=>{if(!this.you){this.busy=false;this.err='Skjalden har ikke spillet åbent lige nu. Prøv igen om lidt.';if(silent)sstore.del('varulv-join');this.leave();this.render()}},9000)}
+ leave(){this.ps&&this.ps.off();this.pr&&this.pr.off();this.ps=this.pr=null;this.code=''}
+ async onPub(m){if(m.t==='_conn'){if(m.ok&&this.code){bus.send(pubName(this.code),{t:'hello',from:'stu',code:this.code});if(this.you)bus.send(privName(this.code,this.key),{t:'hello',from:'stu'})}this.offline=!m.ok;return this.render()}
+  if(m.from!=='host'||m.code!==this.code)return;
+  if(m.t==='closed'){this.ended=true;sstore.del('varulv-join');return this.render()}
+  if(m.t!=='pub')return;this.pub=m;
+  if(!this.you&&!this.sent&&m.hostKey){this.sent=true;try{const enc=await encFor(m.hostKey,{key:this.key,name:this.name});bus.send(pubName(this.code),{t:'join',from:'stu',code:this.code,enc})}catch(e){this.sent=false;console.error(e)}}
+  if(this.you)this.render()}
+ onPriv(m){if(m.from!=='host')return;
+  if(m.t==='deny'){this.err=m.msg;sstore.del('varulv-join');this.leave();this.busy=false;return this.render()}
+  if(m.t==='kick'){this.kicked=true;sstore.del('varulv-join');this.leave();return this.render()}
+  if(m.t==='you'){const prev=this.you;this.you=m;this.busy=false;clearTimeout(this.jt);if(prev&&prev.sk!==m.sk)this.L.sel=null;if(!m.card)this.L.show=false;this.render()}}
+ send(m){if(this.code&&this.key)bus.send(privName(this.code,this.key),{...m,from:'stu',sk:this.you&&this.you.sk})}
+ render(){const r=this.root,f=document.activeElement,inR=f&&r.contains(f),fid=inR&&f.id,fv=inR&&f.value;
+  const head=`<div class="hd"><a class="logo" href="/">Varulv</a><span class="role">${this.you?esc(this.you.name):'Elev'}</span><span class="sp"></span>${this.code?`<span class="hchip">Kode <b>${esc(this.code)}</b></span>`:''}${this.offline?'<span class="hchip">⚠️ Forbinder igen …</span>':''}</div>`;
+  let body;
+  if(this.kicked)body=`<section class="panel" style="max-width:480px;margin:auto"><h2>Du er taget ud af spillet</h2><p>Skjalden har fjernet dig. Spørg din lærer, hvis det er en fejl.</p></section>`;
+  else if(this.ended)body=`<section class="panel" style="max-width:480px;margin:auto"><h2>Spillet er slut</h2><p>Skjalden har lukket spillet. Tak fordi du var med!</p><p><a href="/" style="color:var(--mut)">Til forsiden</a></p></section>`;
+  else if(!this.you)body=`<form class="panel grid" style="max-width:460px;margin:auto" data-join="1"><h2>Varulv</h2><p class="mut">Skriv koden fra din lærer og dit navn.</p><label>Kode<input name="code" autocomplete="off" maxlength="6" value="${esc(this.prefill)}" style="text-transform:uppercase;font-family:Cinzel;letter-spacing:.1em;font-size:22px"></label><label>Dit navn<input name="name" maxlength="20" autocomplete="off" value="${esc(this.pre)}"></label><button ${this.busy?'disabled':''}>${this.busy?'Går ind …':'Gå ind'}</button><p class="err">${esc(this.err)}</p></form>`;
+  else body=stuHTML(this.pub,this.you,this.L);
+  r.innerHTML=head+`<div class="bd">${body}</div>`+(this.modal?modalBox(this.modal):'');
+  r.querySelectorAll('.chat').forEach(c=>c.scrollTop=c.scrollHeight);if(fid){const e=r.querySelector('#'+CSS.escape(fid));if(e){e.focus();if(fv!=null)e.value=fv}}}
+ submit(e){e.preventDefault();const f=e.target;if(f.dataset.join){this.key=null;return this.join(f.code.value,f.name.value)}
+  const inp=f.querySelector('input'),t=inp&&inp.value.trim();if(!t)return;inp.value='';this.send({t:f.dataset.chat==='wolf'?'wchat':'chat',text:t})}
+ click(e){if(e.target.classList.contains('modal')){this.modal=null;return this.render()}const b=e.target.closest('button');if(!b||(b.type==='submit'&&b.form))return;
+  if(emoClick(b,this.root,this.L.emo))return;
+  if(b.dataset.info){this.modal=b.dataset.info;return this.render()}if(b.dataset.close){this.modal=null;return this.render()}
+  if(b.dataset.say){const y=this.you;speak(b.dataset.say==='info'?`${ROLES[this.modal].n}. ${ROLES[this.modal].d}`:b.dataset.say==='card'&&y&&y.card?`Du er ${rn(y.card)}. ${ROLES[y.card].d}`:(this.pub&&this.pub.nar)||'',this.root);return}
+  if(!this.you)return;const m=stuClick(b,this.L,this.you);if(m)this.send(m);this.render()}
+}
+
+/* ---------- sider ---------- */
+const app=document.getElementById('app');let live=[];let ME=null;
+const isTeacherPage=()=>location.pathname.replace(/\/+$/,'').endsWith('/laerer/varulv')||new URLSearchParams(location.search).has('laerer');
+function shell(inner,bind){live.forEach(c=>c.destroy());live=[];app.innerHTML=`<div class="hd"><a class="logo" href="/laerer/varulv">Varulv</a><span class="role">Skjald (lærer)</span><span class="sp"></span><a href="/laerer" class="hchip" style="color:#fff;text-decoration:none">Alle spil</a></div><div class="bd"><section class="panel grid" style="max-width:480px;margin:auto">${inner}</section></div>`;const o=$(app,'#out');if(o)o.onclick=async()=>{await sb.auth.signOut();loginView()};bind&&bind()}
+async function teacherGate(){if(!sb)return shell('<h2>Ingen forbindelse</h2><p>Kunne ikke forbinde til serveren. Tjek internettet, og genindlæs siden.</p>');
+ const{data:{session}}=await sb.auth.getSession();if(!session)return loginView();const user=session.user;
+ const{data:t}=await sb.from('teachers').select('*').eq('user_id',user.id).maybeSingle();
+ if(t&&t.active){ME={user,teacher:t};return teacherStart()}
+ if(!t)await sb.rpc('request_teacher',{p_name:user.user_metadata?.name||user.email});
+ shell(`<h2>Venter på godkendelse</h2><p>Din lærerkonto (${esc(user.email)}) er oprettet. En administrator skal godkende dig, før du kan oprette spil.</p><div class="row"><button id="again">Tjek igen</button><button class="sec" id="out">Log ud</button></div>`,()=>{$(app,'#again').onclick=teacherGate})}
+function loginView(mode='in'){const up=mode==='up';
+ shell(`<h2>${up?'Opret lærerkonto':'Lærer-login'}</h2><p class="mut">Samme login som til de andre spil.</p>${up?'<label>Dit navn<input id="ln" autocomplete="name"></label>':''}<label>E-mail<input id="le" type="email" autocomplete="username"></label><label>Adgangskode<input id="lp" type="password" autocomplete="${up?'new-password':'current-password'}"></label><p class="err" id="lerr" aria-live="polite"></p><button id="go">${up?'Opret konto':'Log ind'}</button><p class="mut">${up?'Har du allerede en konto?':'Ny lærer?'} <button class="sec sm" id="sw" type="button">${up?'Log ind':'Opret konto'}</button></p>`,()=>{
+  $(app,'#sw').onclick=()=>loginView(up?'in':'up');
+  const go=async()=>{const email=$(app,'#le').value.trim(),password=$(app,'#lp').value,er=$(app,'#lerr');if(!email||!password){er.textContent='Udfyld e-mail og adgangskode';return}
+   $(app,'#go').disabled=true;er.textContent='';const res=up?await sb.auth.signUp({email,password,options:{data:{name:$(app,'#ln').value.trim()},emailRedirectTo:location.origin+'/laerer/varulv'}}):await sb.auth.signInWithPassword({email,password});$(app,'#go').disabled=false;
+   if(res.error){const m=res.error.message;er.textContent=/Invalid login/i.test(m)?'Forkert e-mail eller adgangskode':/not confirmed/i.test(m)?'Bekræft din e-mail først (tjek din indbakke)':/at least/i.test(m)?'Adgangskoden skal være mindst 6 tegn':m;return}
+   if(up&&!res.data.session){shell(`<h2>Tjek din e-mail</h2><p>Vi har sendt et link til ${esc(email)}. Klik på det, og log så ind.</p><button id="b2">Til login</button>`,()=>{$(app,'#b2').onclick=()=>loginView()});return}
+   teacherGate()};
+  $(app,'#go').onclick=go;$(app,'#lp').onkeydown=e=>{if(e.key==='Enter')go()}})}
+async function teacherStart(){let act=null;try{act=JSON.parse(store.get('varulv-aktiv')||'null')}catch(e){}
+ if(act&&act.id){const{data}=await sb.from('varulv_state').select('data,updated_at').eq('session_id',act.id).maybeSingle();
+  if(data&&data.data&&data.data.s&&data.data.s.code&&Date.now()-new Date(data.updated_at).getTime()<12*3600e3){
+   return shell(`<h2>Fortsæt spillet?</h2><p>Du har et spil i gang med koden <b>${esc(act.code)}</b> (${data.data.s.players.length} spillere).</p><div class="row"><button id="cont">Fortsæt spillet</button><button class="sec" id="fresh">Start et nyt spil</button></div><p class="mut small">Logget ind som ${esc(ME.user.email)} · <button class="sec sm" id="out">Log ud</button></p>`,()=>{
+    $(app,'#cont').onclick=()=>{const h=mountHost(true);h.restore(data.data,act.id)};$(app,'#fresh').onclick=()=>{store.set('varulv-aktiv','');mountHost()}})}}
+ mountHost()}
+function mountHost(restoring){live.forEach(c=>c.destroy());live=[];app.innerHTML='<div></div>';const h=new Host(app.firstChild);live.push(h);if(!restoring)h.create();else h.render();return h}
+function route(){live.forEach(c=>c.destroy());live=[];const q=new URLSearchParams(location.search);
+ if(DEMO){app.innerHTML=`<div class="demo"><div class="pane"><span class="pl">Lærer</span><div></div></div><div class="pane"><span class="pl">Elev 1</span><div></div></div><div class="pane"><span class="pl">Elev 2</span><div></div></div></div>`;
+  const c=app.querySelectorAll('.pane>div');const s1=new Student(c[1],{demo:true,name:'Ida'}),s2=new Student(c[2],{demo:true,name:'Malik'});const h=new Host(c[0]);live.push(h,s1,s2);window.__varulv={S:()=>S,host:h,s1,s2};h.create();return}
+ if(isTeacherPage()){teacherGate();return}
+ app.innerHTML='<div></div>';live.push(new Student(app.firstChild,{code:(q.get('kode')||'').trim().toUpperCase()}))}
+route();
+}
+</script>
+</body>
+</html>

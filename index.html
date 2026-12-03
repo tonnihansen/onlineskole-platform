@@ -26,7 +26,7 @@ button:disabled{opacity:.5}
 </head>
 <body>
 <main>
-  <div class="icons" aria-hidden="true">🎲🃏🎁</div>
+  <div class="icons" aria-hidden="true">🎲🃏🎁🐺</div>
   <h1>Onlineskolens spil</h1>
   <p class="sub">Skriv koden, du har fået af din lærer</p>
   <form class="card" id="f">
@@ -40,7 +40,7 @@ button:disabled{opacity:.5}
 <script>
 {
   const sb = window.supabase.createClient("https://vumooghgnvzdkgulodki.supabase.co", "sb_publishable_4Fbp1Yc9PT2-nJnliEvb8A_LE_m4XmP");
-  const GAMES = [["yatzy_sessions", "/yatzy/"], ["bj_sessions", "/blackjack/"], ["pakkeleg_sessions", "/pakkeleg/"]];
+  const GAMES = [["yatzy_sessions", "/yatzy/"], ["bj_sessions", "/blackjack/"], ["pakkeleg_sessions", "/pakkeleg/"], ["varulv_sessions", "/varulv/"]];
   const f = document.getElementById("f"), c = document.getElementById("c"), err = document.getElementById("err"), go = document.getElementById("go");
   const pre = new URLSearchParams(location.search).get("kode"); if (pre) c.value = pre;
   f.addEventListener("submit", async e => {
