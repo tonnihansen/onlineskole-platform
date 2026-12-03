@@ -220,6 +220,8 @@ button.gb{cursor:pointer}
 [hidden]{display:none!important}
 .tturn .tray{height:clamp(240px,34vh,340px)}
 .tev .card{padding:12px 16px}.tev .card h2{font-size:18px;margin-bottom:6px}
+.qty{display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:14px}.qty input{width:70px;min-height:40px}
+.tot{font:600 20px Fredoka,sans-serif;margin:6px 0 0}
 /* toast */
 .toast{position:fixed;left:50%;top:76px;transform:translate(-50%,-20px);opacity:0;pointer-events:none;background:#1e1a17;color:#fff;padding:12px 20px;border-radius:14px;font:600 18px Fredoka,sans-serif;transition:.25s;z-index:50;max-width:90%;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.3)}
 .toast.show{opacity:1;transform:translate(-50%,0)}.toast.good{background:#1f7a52}.toast.bad{background:var(--red)}.toast.big{font-size:26px;background:var(--gold);color:#2b1b00}
@@ -500,7 +502,7 @@ class Host{
  updTTurn(){const tray=$(this.root,'.tray');if(!tray)return;const can=this.tCan(),busy=this.dice&&this.dice.busy,d=this.tDie(),tok=d?d.id+':'+d.at:'';if(tok&&tok!==this.tTok&&can)sfx.turn();this.tTok=tok;
   tray.classList.toggle('myturn',can);tray.classList.toggle('off',!can&&!busy);const hold=this.s.dice.filter(x=>x.holder!=='teacher').map(x=>this.P(x.holder)).filter(Boolean),w=$(tray,'.wait');if(w)setH(w,!can&&!busy&&!this.s.pending.teacher&&this.live()?`<span class="holders big">${hold.map(p=>`<span class="hp">${avHTML(p,46)}<small>${esc(this.disp(p))}</small></span>`).join('')}</span>`:'');const tc=$(this.root,'.tchip');setH(tc,`<span class="mychip">${dieIcon()} Din tur!</span>`);tc.classList.toggle('hidden',!can);
   setH($(this.root,'.tturn .pickw'),this.s.pending.teacher?'<div class="pickban">Vælg en pakke!</div>':'');$(this.root,'.tturn [data-act=quick]').disabled=!can}
- fit(){const d=this.draft;d.count=Math.max(1,Math.min(40,Math.round(+d.count)||1));while(d.gifts.length<d.count)d.gifts.push({name:'',img:'',look:randLook()});d.gifts.length=d.count}
+ fit(){const d=this.draft;d.count=Math.max(1,Math.min(40,Math.round(+d.count)||1));while(d.gifts.length<d.count)d.gifts.push({name:'',img:'',qty:1,look:randLook()});d.gifts.length=d.count}
  live(){return this.s.phase==='middle'||this.s.phase==='steal'}
  P(id){return this.s.players.find(p=>p.id===id)}
  disp(p){return p?(p.override||(p.anon?p.alias:p.name)):'?'}
@@ -526,7 +528,8 @@ class Host{
   bus.send({t:'joined',from:'host',code:s.code,pid:p.id});this.broadcast();s.players.forEach(q=>q.img&&this.sendAv(q))}
  sendAv(p){bus.send({t:'avimg',from:'host',code:this.s.code,pid:p.id,img:p.img||''})}
  addBot(){const s=this.s,n=s.players.filter(p=>p.bot).length+1;const p={id:'bot'+uid(),name:'Testelev '+n,anon:false,alias:this.alias(),override:null,bot:true,av:pick(AVK)};s.players.push(p);this.log(`${p.name} er kommet ind`);this.broadcast()}
- giftsFromDraft(){return this.draft.gifts.map((g,i)=>({id:'g'+i,name:g.name.trim()||`Pakke ${i+1}`,img:g.img||'',url:g.url||'',look:{...g.look},owner:null,opened:false}))}
+ giftsFromDraft(){let n=0;return this.draft.gifts.flatMap((g,i)=>Array.from({length:Math.max(1,Math.min(20,g.qty|0||1))},(_,k)=>({id:'g'+(n++),name:g.name.trim()||`Pakke ${i+1}`,img:g.img||'',url:g.url||'',look:k===0?{...g.look}:randLook(),owner:null,opened:false})))}
+ total(){return this.draft.gifts.reduce((a,g)=>a+Math.max(1,Math.min(20,g.qty|0||1)),0)}
  async create(){const s=this.s,d=this.draft;if(this.busy)return;s.middle=d.middle;this.busy=true;this.flash='';
   try{
    if(this.online()){this.bulkMsg='Gemmer billederne af gaverne …';this.render(true);const bad=await this.uploadGifts();this.bulkMsg='';if(bad){this.flash=`${bad} billede${bad>1?'r':''} kunne ikke gemmes. Prøv igen, eller fjern dem${bad>1?'':'t'}.`;return}}
@@ -669,6 +672,7 @@ class Host{
  input(e){const t=e.target;if(t.dataset.f==='gname')this.draft.gifts[+t.dataset.g].name=t.value}
  change(e){const t=e.target,d=this.draft;
   if(t.dataset.f==='count'){d.count=t.value;this.fit();this.render(true)}
+  else if(t.dataset.f==='gqty'){d.gifts[+t.dataset.g].qty=Math.max(1,Math.min(20,Math.round(+t.value)||1));this.render(true)}
   else if(t.dataset.f==='minutes')d.minutes=Math.max(1,Math.min(30,+t.value||5));
   else if(t.dataset.f==='dice'){d.dice=Math.max(1,Math.min(6,Math.round(+t.value)||1))}
   else if(t.dataset.f==='middle')d.middle=t.checked;
@@ -687,17 +691,17 @@ class Host{
  plist(play){return `<ul class="plist">${this.s.players.map(p=>this.row(p,play)).join('')||'<li class="mute">Ingen elever endnu. Del koden, så dukker de op her.</li>'}</ul>`}
  stepper(){const d=this.draft;return `<span class="stepper">Terninger i spil <button class="mini" data-act="die-" ${d.dice<=1?'disabled':''} aria-label="Færre terninger">−</button><b>${d.dice}</b><button class="mini" data-act="die+" ${d.dice>=6?'disabled':''} aria-label="Flere terninger">+</button></span>`}
  vSetup(){const d=this.draft,s=this.s;return `<section class="card"><h2>Opsæt pakkeleg</h2>
-  <div class="frow"><label>Antal pakker<input type="number" min="1" max="40" value="${d.count}" data-f="count"></label><label>Terninger fra start<input type="number" min="1" max="6" value="${d.dice}" data-f="dice"></label></div>
+  <div class="frow"><label>Antal forskellige gaver<input type="number" min="1" max="40" value="${d.count}" data-f="count"></label><label>Terninger fra start<input type="number" min="1" max="6" value="${d.dice}" data-f="dice"></label></div>
   <label class="chk"><input type="checkbox" data-f="middle" ${d.middle?'checked':''}><span>Start med alle pakker i bunken. En 6'er giver lov til at vælge en pakke fra bunken. Når bunken er tom, vælger du, hvor lang tid fase 2 skal vare, og så må man stjæle fra hinanden.</span></label>
   <label class="chk" style="margin-top:10px"><input type="checkbox" data-f="donate" ${d.donate?'checked':''}><span>Donationsrunde før udpakning: når tiden er gået, kan alle give pakker væk.</span></label>
   <label class="chk" style="margin-top:10px"><input type="checkbox" data-f="tplay" ${d.tplay?'checked':''}><span>Jeg er selv med som spiller</span></label>
   <label class="chk" style="margin-top:10px"><input type="checkbox" data-f="upload" ${d.upload?'checked':''}><span>Elever må uploade deres eget billede som avatar. Du kan altid fjerne et billede igen.</span></label>
   <p class="mute" style="margin-top:8px">Terningen går på tur: ét slag, så går den videre til den næste. Med flere terninger går det hurtigere. Du kan også tilføje terninger undervejs.</p></section>
   <section class="card"><div class="ttl"><h2>Pakkerne</h2><span class="actions" style="margin:0"><button class="btn ghost" data-act="mix">Bland udseende</button><button class="btn ghost" data-act="fill">Fyld tomme felter med eksempler</button></span></div>
-  <p class="mute">Alle kan se, hvordan pakkerne ser ud. Indhold og billede er hemmeligt, indtil gaven bliver pakket op.</p>
+  <p class="mute">Alle kan se, hvordan pakkerne ser ud. Indhold og billede er hemmeligt, indtil gaven bliver pakket op. Har du flere ens gaver, så skriv det i <b>Antal</b>: de ekstra pakker får hver sit tilfældige papir, så ingen kan se, at de er ens.</p><p class="tot">I alt <b>${this.total()}</b> pakker</p>
   <div class="drop"><div><b>Har du taget billeder af gaverne?</b><br><span class="mute">Vælg dem alle på én gang. Der laves én pakke pr. billede, og du skriver bare, hvad der er i.</span></div><label class="btn file">Upload billeder af gaverne<input type="file" accept="image/*" multiple data-f="bulk"></label><span class="mute">eller træk dem herind</span>${this.bulkMsg?`<p class="bulkmsg">${esc(this.bulkMsg)}</p>`:''}</div>
   <ol class="glist">${d.gifts.map((g,i)=>{const L=g.look;return `<li class="grow"><div class="prev">${giftSVG(L,62)}</div><div class="gmain">
-   <div class="gline"><input data-f="gname" data-g="${i}" value="${esc(g.name)}" placeholder="Pakke ${i+1}: hvad er der i?"${g.img&&!g.name?' style="border-color:var(--gold)"':''} maxlength="40" aria-label="Indhold i pakke ${i+1}">${g.img||g.url?`<img class="cimg" src="${esc(g.img||g.url)}" alt="Billede af indholdet">`:''}<label class="mini file">${g.img||g.url?'Skift billede':'Billede af indhold'}<input type="file" accept="image/*" data-f="gimg" data-g="${i}"></label>${g.img||g.url?`<button class="mini" data-act="clear-img" data-g="${i}">Fjern</button>`:''}</div>
+   <div class="gline"><input data-f="gname" data-g="${i}" value="${esc(g.name)}" placeholder="Pakke ${i+1}: hvad er der i?"${g.img&&!g.name?' style="border-color:var(--gold)"':''} maxlength="40" aria-label="Indhold i pakke ${i+1}"><label class="qty">Antal<input type="number" min="1" max="20" value="${g.qty||1}" data-f="gqty" data-g="${i}" aria-label="Antal pakker med ${esc(g.name||'denne gave')}"></label>${g.img||g.url?`<img class="cimg" src="${esc(g.img||g.url)}" alt="Billede af indholdet">`:''}<label class="mini file">${g.img||g.url?'Skift billede':'Billede af indhold'}<input type="file" accept="image/*" data-f="gimg" data-g="${i}"></label>${g.img||g.url?`<button class="mini" data-act="clear-img" data-g="${i}">Fjern</button>`:''}</div>
    <div class="look"><span class="seg" role="group" aria-label="Størrelse">${['S','M','L'].map(z=>`<button class="segb${L.size===z?' on':''}" data-act="look" data-g="${i}" data-k="size" data-v="${z}">${SZN[z]}</button>`).join('')}</span>
    <span class="sw" role="group" aria-label="Papirfarve">${PAPERS.map(c=>`<button class="swb${L.paper===c?' on':''}" style="background:${c}" data-act="look" data-g="${i}" data-k="paper" data-v="${c}" aria-label="Papirfarve ${c}"></button>`).join('')}</span>
    <select data-f="pattern" data-g="${i}" aria-label="Mønster">${Object.entries(PATS).map(([k,v])=>`<option value="${k}"${L.pattern===k?' selected':''}>${v}</option>`).join('')}</select>
