@@ -118,15 +118,15 @@ const REWARD={2:'stjerne',3:'liv',5:'stjerne',6:'liv',8:'stjerne',9:'liv'};
 const MAXL=5,MAXS=3;
 const RULES=[
  'I er ét hold og spiller sammen mod spillet – ikke mod hinanden.',
- 'Alle får kort med tal fra 1 til 100. På niveau 1 får I ét kort hver, på niveau 2 to kort hver og så videre.',
+ 'Alle får kort med tal fra 1 til 100. På level 1 får I ét kort hver, på level 2 to kort hver og så videre.',
  'Holdet skal lægge alle kort i bunken i stigende rækkefølge – det laveste først.',
  'Der er ingen tur. Du lægger dit laveste kort, når du føler, at det er tid.',
  'I må ikke sige, skrive eller vise jeres tal – heller ikke i Teams. Ingen hemmelige tegn!',
  'Tip: Jo lavere kort, jo tidligere lægger man det. Har du 5, lægger du det hurtigt. Har du 80, venter du længe.',
- 'Lægger nogen et kort for tidligt, mister holdet et liv. Alle kort, der er lavere, bliver lagt væk, og I fortsætter på samme niveau.',
- 'Før hvert niveau trykker alle på ✋ "Jeg er klar". Har I brug for at samle jer igen, kan alle trykke ✋ Stop.',
+ 'Lægger nogen et kort for tidligt, mister holdet et liv. Alle kort, der er lavere, bliver lagt væk, og I fortsætter på samme level.',
+ 'Før hvert level trykker alle på ✋ "Jeg er klar". Har I brug for at samle jer igen, kan alle trykke ✋ Stop.',
  'Kastestjerne: Hvis alle er enige, lægger alle deres laveste kort frem med tallet opad.',
- 'Klarer I niveau 2, 3, 5, 6, 8 og 9, får I et ekstra liv eller en kastestjerne.'];
+ 'Klarer I level 2, 3, 5, 6, 8 og 9, får I et ekstra liv eller en kastestjerne.'];
 const BOTN=['Testspiller Alma','Testspiller Bo','Testspiller Carl','Testspiller Dina','Testspiller Emil','Testspiller Frida','Testspiller Gustav','Testspiller Hannah'];
 
 /* ---------- oplæsning og lyd ---------- */
@@ -178,7 +178,7 @@ function newTeam(no){return{id:'t'+uid(),no,members:[],level:0,max:0,lives:0,sta
 const teamErr=t=>t.members.length<2?'skal have mindst 2 spillere':t.members.length>4?'må højst have 4 spillere':'';
 function ev(t,k,txt,extra={}){t.ev={k,txt,n:++S.evn,...extra}}
 function startTeam(t){const c=CFG[t.members.length];if(!c){t.status='idle';return}
- Object.assign(t,{level:1,max:c.max,lives:c.lives,stars:1,blind:false,blindDone:0,reveal:null});deal(t);ev(t,'start',`Niveau 1 begynder. Tryk ✋ når du er klar.`);log(`Hold ${t.no} starter (${t.members.map(nm).join(', ')}).`)}
+ Object.assign(t,{level:1,max:c.max,lives:c.lives,stars:1,blind:false,blindDone:0,reveal:null});deal(t);ev(t,'start',`Level 1 begynder. Tryk ✋ når du er klar.`);log(`Hold ${t.no} starter (${t.members.map(nm).join(', ')}).`)}
 function deal(t){const d=shuffle(Array.from({length:100},(_,i)=>i+1));t.hands={};t.members.forEach((id,i)=>t.hands[id]=d.slice(i*t.level,(i+1)*t.level).sort((a,b)=>a-b));
  Object.assign(t,{pile:[],disc:[],ready:{},status:'concentrate',starProp:null,reward:null,reveal:null,until:0,stopBy:null})}
 const left=t=>t.members.reduce((s,id)=>s+(t.hands[id]||[]).length,0);
@@ -193,22 +193,22 @@ function play(t,pid,v){if(t.status!=='play'||t.starProp)return false;const h=t.h
  if(!bad){ev(t,'play',`${nm(pid)} lagde ${v}.`,{v});if(!left(t))levelWon(t);return true}
  for(const[id,l]of Object.entries(lower)){t.hands[id]=t.hands[id].filter(x=>x>v);l.forEach(x=>t.disc.push({v:x,by:id,why:'fejl'}))}
  t.lives--;const who=Object.entries(lower).map(([id,l])=>`${nm(id)} havde ${list(l.map(String))}`);
- log(`Hold ${t.no}: fejl på niveau ${t.level} – ${nm(pid)} lagde ${v}, men ${who.join('; ')}.`);
- if(t.lives<=0){t.lives=0;t.status='lost';ev(t,'lost',`Ups! ${nm(pid)} lagde ${v}, men ${list(who)}. Det var jeres sidste liv.`,{v});log(`Hold ${t.no} tabte på niveau ${t.level}.`);return true}
+ log(`Hold ${t.no}: fejl på level ${t.level} – ${nm(pid)} lagde ${v}, men ${who.join('; ')}.`);
+ if(t.lives<=0){t.lives=0;t.status='lost';ev(t,'lost',`Ups! ${nm(pid)} lagde ${v}, men ${list(who)}. Det var jeres sidste liv.`,{v});log(`Hold ${t.no} tabte på level ${t.level}.`);return true}
  ev(t,'bad',`Ups! ${nm(pid)} lagde ${v}, men ${list(who)}. I mister et liv, og de lave kort lægges væk.`,{v});
  if(!left(t))levelWon(t);else{t.status='concentrate';t.ready={}}return true}
 function levelWon(t){t.best=Math.max(t.best,t.blind?t.best:t.level);let r=REWARD[t.level]||null;
  if(r==='liv'){if(t.lives<MAXL)t.lives++;else r='maks-liv'}if(r==='stjerne'){if(t.stars<MAXS)t.stars++;else r='maks-stjerne'}
  t.reward=r;if(t.blind)t.blindDone=t.level;
- if(t.level>=t.max){t.status='won';ev(t,'won',t.blind?`I klarede alle ${t.max} niveauer i blind mode! I er ét sind.`:`I har klaret alle ${t.max} niveauer! I har vundet spillet sammen.`);log(`Hold ${t.no} vandt${t.blind?' i blind mode':''}!`);return}
- t.status='levelwon';t.until=Date.now()+5000;ev(t,'win',`Niveau ${t.level} klaret!`);log(`Hold ${t.no} klarede niveau ${t.level}${t.blind?' (blind)':''}.`)}
+ if(t.level>=t.max){t.status='won';ev(t,'won',t.blind?`I klarede alle ${t.max} levels i blind mode! I er ét sind.`:`I har klaret alle ${t.max} levels! I har vundet spillet sammen.`);log(`Hold ${t.no} vandt${t.blind?' i blind mode':''}!`);return}
+ t.status='levelwon';t.until=Date.now()+5000;ev(t,'win',`Level ${t.level} klaret!`);log(`Hold ${t.no} klarede level ${t.level}${t.blind?' (blind)':''}.`)}
 function blindEnd(t){const bad=t.pile.filter(x=>x.bad).length;t.reveal=t.pile.map(x=>x.v);
- if(bad){t.lives=Math.max(0,t.lives-bad);log(`Hold ${t.no}: ${bad} fejl i blind mode på niveau ${t.level}.`)}
- if(t.lives<=0){t.status='lost';ev(t,'lost',`Bunken vendes: ${bad} kort lå forkert. Det kostede jeres sidste liv. I klarede ${t.blindDone} niveau${t.blindDone===1?'':'er'} i blind mode.`);return}
- if(bad){t.status='levelwon';t.until=Date.now()+6500;t.reward=null;t.blindBad=bad;ev(t,'bad',`Bunken vendes: ${bad} kort lå forkert, så I mister ${bad===1?'et liv':bad+' liv'}. Videre til næste niveau!`);t.blindDone=t.level;if(t.level>=t.max){t.status='won';ev(t,'won',`I nåede igennem alle niveauer i blind mode!`)}return}
+ if(bad){t.lives=Math.max(0,t.lives-bad);log(`Hold ${t.no}: ${bad} fejl i blind mode på level ${t.level}.`)}
+ if(t.lives<=0){t.status='lost';ev(t,'lost',`Bunken vendes: ${bad} kort lå forkert. Det kostede jeres sidste liv. I klarede ${t.blindDone} level${t.blindDone===1?'':'s'} i blind mode.`);return}
+ if(bad){t.status='levelwon';t.until=Date.now()+6500;t.reward=null;t.blindBad=bad;ev(t,'bad',`Bunken vendes: ${bad} kort lå forkert, så I mister ${bad===1?'et liv':bad+' liv'}. Videre til næste level!`);t.blindDone=t.level;if(t.level>=t.max){t.status='won';ev(t,'won',`I nåede igennem alle levels i blind mode!`)}return}
  levelWon(t)}
-function nextLevel(t){t.level++;deal(t);ev(t,'start',`Niveau ${t.level}${t.blind?' (blind)':''}: I får ${t.level} kort hver. Tryk ✋, når du er klar.`)}
-function startBlind(t){if(t.status!=='won'||t.blind)return;t.blind=true;t.level=1;t.blindDone=0;deal(t);ev(t,'start','Blind mode! Kortene lægges med bagsiden opad og vendes først, når niveauet er slut. Tryk ✋, når du er klar.');log(`Hold ${t.no} går i blind mode.`)}
+function nextLevel(t){t.level++;deal(t);ev(t,'start',`Level ${t.level}${t.blind?' (blind)':''}: I får ${t.level} kort hver. Tryk ✋, når du er klar.`)}
+function startBlind(t){if(t.status!=='won'||t.blind)return;t.blind=true;t.level=1;t.blindDone=0;deal(t);ev(t,'start','Blind mode! Kortene lægges med bagsiden opad og vendes først, når alle kort er lagt. Tryk ✋, når du er klar.');log(`Hold ${t.no} går i blind mode.`)}
 function proposeStar(t,pid){if(t.stars<1||t.starProp||!['play','concentrate'].includes(t.status)||!(t.hands[pid]||[]).length)return;
  t.starProp={id:uid(),by:pid,yes:{[pid]:true},back:t.status};ev(t,'star',`⭐ ${nm(pid)} foreslår at bruge en kastestjerne. Er alle enige?`)}
 function voteStar(t,pid,id,yes){const sp=t.starProp;if(!sp||sp.id!==id||!t.members.includes(pid))return;
@@ -323,7 +323,7 @@ class Host{
  teamSelect(p){const o=S.teams.map(t=>`<option value="${t.id}" ${p.team===t.id?'selected':''}>Hold ${t.no}</option>`).join('');return `<select data-a="move" data-id="${p.id}" aria-label="Hold for ${esc(p.name)}"><option value="">Intet hold</option>${o}</select>`}
  lobby(){const url=`${location.origin}/themind/?kode=${encodeURIComponent(S.code)}`;let qr='';try{const q=qrcode(0,'M');q.addData(url);q.make();qr=q.createSvgTag({cellSize:4,margin:1})}catch(e){}
   const err=this.startErr();
-  const teams=S.teams.map(t=>`<div class="team"><h3>Hold ${t.no} <span class="tg ${teamErr(t)?'lost':'play'}">${t.members.length} spillere</span></h3>${t.members.length?t.members.map(id=>`<div class="tm"><span>${esc(nm(id))}</span>${this.teamSelect(P(id))}</div>`).join(''):'<p class="mut small">Tomt hold</p>'}${teamErr(t)&&t.members.length?`<p class="err small">Holdet ${teamErr(t)}.</p>`:''}${t.members.length?`<p class="mut small">${CFG[t.members.length]?`Niveau 1–${CFG[t.members.length].max} · ${CFG[t.members.length].lives} liv · 1 kastestjerne`:''}</p>`:''}</div>`).join('');
+  const teams=S.teams.map(t=>`<div class="team"><h3>Hold ${t.no} <span class="tg ${teamErr(t)?'lost':'play'}">${t.members.length} spillere</span></h3>${t.members.length?t.members.map(id=>`<div class="tm"><span>${esc(nm(id))}</span>${this.teamSelect(P(id))}</div>`).join(''):'<p class="mut small">Tomt hold</p>'}${teamErr(t)&&t.members.length?`<p class="err small">Holdet ${teamErr(t)}.</p>`:''}${t.members.length?`<p class="mut small">${CFG[t.members.length]?`Level 1–${CFG[t.members.length].max} · ${CFG[t.members.length].lives} liv · 1 kastestjerne`:''}</p>`:''}</div>`).join('');
   const loose=S.players.filter(p=>!p.team);
   return `<div class="grid two"><section class="panel grid"><div class="share">${qr?`<div class="qr">${qr}</div>`:''}<div><p class="mut">Eleverne går ind på <b>${esc(location.host)}</b> og skriver koden:</p><div class="code">${esc(S.code)}</div><p class="small mut">Eller scanner QR-koden.</p></div></div>
    <div><h3>Hold</h3><div class="row" style="margin-bottom:12px"><label style="display:flex;gap:8px;align-items:center">Spillere pr. hold <select data-a="size">${[2,3,4].map(n=>`<option ${S.size===n?'selected':''}>${n}</option>`).join('')}</select></label><button class="sec sm" data-a="shuffle">🔀 Bland holdene</button><button class="sec sm" data-a="newteam">＋ Nyt hold</button><button class="sec sm" data-a="bot">🤖 Tilføj testspiller</button></div>
@@ -332,10 +332,10 @@ class Host{
    <p class="err">${S.players.length?esc(err):''}</p><button class="big" data-a="start" ${err?'disabled':''}>Start spillet for alle hold</button></section>
    <section class="panel"><h3>Spillere (${S.players.length})</h3>${S.players.length?`<table>${S.players.map(p=>`<tr><td>${p.bot?'🤖 ':''}${esc(p.name)}</td><td style="text-align:right"><button class="sec sm" data-a="kick" data-id="${p.id}" aria-label="Fjern ${esc(p.name)}">Fjern</button></td></tr>`).join('')}</table>`:'<p class="mut">Ingen endnu.</p>'}
    <h3 style="margin-top:18px">Sådan spilles det</h3><ul class="rules mut">${RULES.map(r=>`<li>${esc(r)}</li>`).join('')}</ul></section></div>`}
- board(){const st={concentrate:'Koncentration',play:'Spiller',levelwon:'Niveau klaret',won:'Vundet!',lost:'Tabt',idle:'Venter'};
+ board(){const st={concentrate:'Koncentration',play:'Spiller',levelwon:'Level klaret',won:'Vundet!',lost:'Tabt',idle:'Venter'};
   const teams=S.teams.map(t=>{const top=t.pile.length?t.pile[t.pile.length-1].v:null;
    return `<div class="team"><h3>Hold ${t.no}${t.blind?' · blind':''} <span class="tg ${t.status==='lost'?'lost':t.status==='won'?'won':'play'}">${st[t.status]||t.status}</span></h3>
-   ${t.status==='idle'?`<p class="err small">Holdet ${esc(teamErr(t)||'venter')}.</p>`:`<div class="row small"><b style="font:700 20px Oswald;color:var(--gold)">Niveau ${t.level}/${t.max}</b><span>❤️ ${t.lives}</span><span>⭐ ${t.stars}</span><span class="mut">Bunke: ${t.blind?t.pile.length+' kort (skjult)':top??'–'}</span>${t.blind?`<span class="mut">Blind klaret: ${t.blindDone}</span>`:''}</div>`}
+   ${t.status==='idle'?`<p class="err small">Holdet ${esc(teamErr(t)||'venter')}.</p>`:`<div class="row small"><b style="font:700 20px Oswald;color:var(--gold)">Level ${t.level}/${t.max}</b><span>❤️ ${t.lives}</span><span>⭐ ${t.stars}</span><span class="mut">Bunke: ${t.blind?t.pile.length+' kort (skjult)':top??'–'}</span>${t.blind?`<span class="mut">Blind klaret: ${t.blindDone}</span>`:''}</div>`}
    ${t.members.map(id=>{const h=t.hands[id]||[];return `<div class="tm"><span>${P(id)&&P(id).bot?'🤖 ':''}${esc(nm(id))} ${t.ready[id]?'✋':''}</span><span class="cards">${this.showHands?h.map(v=>`<span>${v}</span>`).join(''):`<span class="mut" style="background:none;color:var(--mut)">${h.length} kort</span>`}</span>${this.teamSelect(P(id))}</div>`}).join('')}
    ${t.ev?`<p class="small ${t.ev.k==='bad'||t.ev.k==='lost'?'err':'mut'}" style="margin:0">${esc(t.ev.txt)}</p>`:''}
    <div class="row"><button class="sec sm" data-a="restart" data-id="${t.id}" ${teamErr(t)?'disabled':''}>↺ Start holdet forfra</button>${t.status==='won'&&!t.blind?`<button class="sm" data-a="blind" data-id="${t.id}">Blind mode</button>`:''}</div></div>`}).join('');
@@ -345,7 +345,7 @@ class Host{
    ${loose.length?`<div class="alert"><b>Nye eller ledige spillere:</b> ${loose.map(p=>`<span class="tm" style="display:inline-flex;gap:6px;border:0">${esc(p.name)} ${this.teamSelect(p)}</span>`).join(' ')}<p class="small mut" style="margin:4px 0 0">Når du sætter en spiller på et hold, starter holdet forfra.</p></div>`:''}
    <div class="teams">${teams}</div>
    <div class="grid two"><section class="panel">${this.results()}</section><section class="panel"><h3>Hændelser</h3><div class="log">${S.log.map(l=>`<div>${esc(l)}</div>`).join('')}</div></section></div></div>`}
- results(){const rows=S.teams.filter(t=>t.max).map(t=>`<tr><td>Hold ${t.no}</td><td>${esc(t.members.map(nm).join(', '))}</td><td>${t.best>=t.max?'Alle '+t.max+' ✔':t.best?'Niveau '+t.best:'–'}</td><td>${t.blind||t.blindDone?t.blindDone:''}</td></tr>`).join('');
+ results(){const rows=S.teams.filter(t=>t.max).map(t=>`<tr><td>Hold ${t.no}</td><td>${esc(t.members.map(nm).join(', '))}</td><td>${t.best>=t.max?'Alle '+t.max+' ✔':t.best?'Level '+t.best:'–'}</td><td>${t.blind||t.blindDone?t.blindDone:''}</td></tr>`).join('');
   return rows?`<h3>Hvor langt er holdene nået?</h3><table><tr><th>Hold</th><th>Spillere</th><th>Klaret til</th><th>Blind</th></tr>${rows}</table>`:''}
 }
 
@@ -355,7 +355,7 @@ function stuHTML(you,L){const t=you.team;
  const rules=`<details class="panel" data-rules="1" ${(L.rules??!(t&&t.status!=='lobby'))?'open':''}><summary style="cursor:pointer;font-weight:800">Sådan spiller man</summary><ul class="rules">${RULES.map(r=>`<li>${esc(r)}</li>`).join('')}</ul><button class="sec sm" data-say="rules">🔊 Læs reglerne op</button></details>`;
  const tools=`<div class="row" style="justify-content:space-between;margin-top:14px">${helpBtn}<button class="sec sm" data-mute="1">${muted?'🔇 Lyd fra':'🔊 Lyd til'}</button></div>`;
  if(!t||t.status==='lobby')return `<div class="grid" style="max-width:640px;margin:auto"><section class="panel big-msg"><img src="${K}bagside.jpg" alt="" style="width:110px"><h2>Hej ${esc(you.name)}!</h2>${t?`<p>Du er på <b>Hold ${t.no}</b> sammen med ${esc(list(t.mates.filter(m=>!m.me).map(m=>m.name)))||'…'}.</p>`:'<p>Læreren sætter dig på et hold om lidt.</p>'}<p class="mut">${you.phase==='play'?'De andre er gået i gang. Vent på, at læreren giver dig et hold.':'Vent på, at læreren starter spillet.'}</p></section>${rules}${tools}</div>`;
- const status=`<div class="status"><div class="lvl"><img src="${K}niveau${Math.min(12,t.level)}.jpg" alt="Niveau ${t.level}"><div><b>Niveau ${t.level}</b><span class="mut small">af ${t.max}${t.blind?' · <span style="color:var(--blue)">blind mode</span>':''}</span></div></div>
+ const status=`<div class="status"><div class="lvl"><img src="${K}niveau${Math.min(12,t.level)}.jpg" alt="Level ${t.level}"><div><b>Level ${t.level}</b><span class="mut small">af ${t.max}${t.blind?' · <span style="color:var(--blue)">blind mode</span>':''}</span></div></div>
   <div class="tokens"><div class="tok"><span>Liv</span>${Array.from({length:Math.max(t.lives,1)},(_,i)=>`<img src="${K}liv.jpg" alt="" class="${i<t.lives?'':'gone'}">`).join('')}<span class="sr" style="position:absolute;left:-9999px">${t.lives} liv</span></div><div class="tok"><span>Kastestjerner</span>${t.stars?Array.from({length:t.stars},()=>`<img src="${K}stjerne.jpg" alt="">`).join(''):'<span>0</span>'}<span style="position:absolute;left:-9999px">${t.stars} kastestjerner</span></div></div></div>`;
  const mates=`<div class="mates">${t.mates.map(m=>`<div class="mate ${m.me?'me':''} ${m.ready?'rdy':''}"><span class="nm">${esc(m.name)}${m.me?' (dig)':''}</span><div class="mini">${backs(m.n,17)}</div><span class="small mut">${m.n} kort ${m.ready?'· ✋ klar':''}</span></div>`).join('')}</div>`;
  const fresh=L.pileN!==t.pileN&&t.pileN>(L.pileN||0);
@@ -371,13 +371,13 @@ function stuHTML(you,L){const t=you.team;
  let acts='';
  if(t.star)acts=`<div class="vote"><b>⭐ ${esc(t.star.by)} foreslår en kastestjerne.</b><span class="small">Så lægger alle deres laveste kort frem med tallet opad.</span>${t.star.mine?`<span class="mut">Du har sagt ja. Venter på ${esc(list(t.star.waiting))} …</span>`:`<div class="row"><button data-vote="1">👍 Ja, brug den</button><button class="sec" data-vote="0">👎 Nej</button></div>`}</div>`;
  else if(t.status==='concentrate'){const me=t.mates.find(m=>m.me);acts=me&&me.ready?`<p class="mut" style="text-align:center">✋ Du er klar. Venter på ${esc(list(t.mates.filter(m=>!m.ready&&!m.me).map(m=>m.name)))} …</p>`:`<div class="acts"><button class="big" data-ready="1">✋ Jeg er klar</button></div><p class="small mut" style="text-align:center">Kig på dine kort, træk vejret og mærk efter. Spillet starter, når alle er klar.</p>`}
- else if(t.status==='play')acts=`<div class="acts">${h.length?`<button class="big" data-play="${h[0]}">Læg ${h[0]}</button>`:''}<button class="sec" data-stop="1">✋ Stop</button>${t.stars&&h.length?`<button class="sec" data-star="1">⭐ Foreslå kastestjerne</button>`:''}</div>`;
+ else if(t.status==='play')acts=`<div class="acts"><button class="sec" data-stop="1">✋ Stop</button>${t.stars&&h.length?`<button class="sec" data-star="1">⭐ Foreslå kastestjerne</button>`:''}</div>`;
  else if(t.status==='levelwon'){const r={liv:'I får et ekstra liv!',stjerne:'I får en ekstra kastestjerne!','maks-liv':'I har allerede 5 liv, så I får ikke flere.','maks-stjerne':'I har allerede 3 kastestjerner, så I får ikke flere.'}[t.reward]||'';
-  acts=`<div class="big-msg"><img src="${K}niveau${Math.min(12,t.level)}.jpg" alt="Niveau ${t.level}"><h2>${t.ev&&t.ev.k==='bad'?'Videre!':`Niveau ${t.level} klaret! 🎉`}</h2>${r?`<p>${t.reward==='liv'?`<img src="${K}liv.jpg" alt="" style="width:40px;vertical-align:middle"> `:t.reward==='stjerne'?`<img src="${K}stjerne.jpg" alt="" style="width:40px;vertical-align:middle"> `:''}${r}</p>`:''}<p class="mut">Næste niveau begynder om lidt …</p></div>`}
- else if(t.status==='won')acts=`<div class="big-msg"><img src="${K}bagside.jpg" alt=""><h2>${t.blind?'Ét sind! 🧠':'I har vundet! 🎉'}</h2><p>${t.blind?`I klarede alle ${t.max} niveauer i blind mode.`:`I klarede alle ${t.max} niveauer sammen – uden at sige et ord.`}</p>${t.blind?'<button data-retry="1">Spil igen</button>':`<p class="mut">Ny udfordring: I blind mode lægges kortene med bagsiden opad og vendes først til sidst. I starter på niveau 1 med de liv og stjerner, I har tilbage.</p><div class="row"><button data-blind="1">Prøv blind mode</button><button class="sec" data-retry="1">Spil forfra</button></div>`}</div>`;
+  acts=`<div class="big-msg"><img src="${K}niveau${Math.min(12,t.level)}.jpg" alt="Level ${t.level}"><h2>${t.ev&&t.ev.k==='bad'?'Videre!':`Level ${t.level} klaret! 🎉`}</h2>${r?`<p>${t.reward==='liv'?`<img src="${K}liv.jpg" alt="" style="width:40px;vertical-align:middle"> `:t.reward==='stjerne'?`<img src="${K}stjerne.jpg" alt="" style="width:40px;vertical-align:middle"> `:''}${r}</p>`:''}<p class="mut">Næste level begynder om lidt …</p></div>`}
+ else if(t.status==='won')acts=`<div class="big-msg"><img src="${K}bagside.jpg" alt=""><h2>${t.blind?'Ét sind! 🧠':'I har vundet! 🎉'}</h2><p>${t.blind?`I klarede alle ${t.max} levels i blind mode.`:`I klarede alle ${t.max} levels sammen – uden at sige et ord.`}</p>${t.blind?'<button data-retry="1">Spil igen</button>':`<p class="mut">Ny udfordring: I blind mode lægges kortene med bagsiden opad og vendes først til sidst. I starter på level 1 med de liv og stjerner, I har tilbage.</p><div class="row"><button data-blind="1">Prøv blind mode</button><button class="sec" data-retry="1">Spil forfra</button></div>`}</div>`;
  else if(t.status==='idle')acts=`<p class="mut" style="text-align:center">Holdet venter på, at læreren sætter flere spillere på.</p>`;
- else if(t.status==='lost')acts=`<div class="big-msg"><h2>Spillet er slut</h2><p>${t.blind?`I klarede ${t.blindDone} niveau${t.blindDone===1?'':'er'} i blind mode – flot!`:`I nåede til niveau ${t.level}. Godt kæmpet!`}</p><p class="mut">Hvad kan I gøre anderledes næste gang? Snak om det bagefter – ikke under spillet.</p><button data-retry="1">Prøv igen fra niveau 1</button></div>`;
- return `<div class="grid" style="max-width:900px;margin:auto"><section class="table">${status}${mates}<div class="center">${center}</div>${evl}${acts}<div><p class="small mut" style="text-align:center;margin:0">Dine kort – kun du kan se dem</p>${hand}</div></section>${rules}${tools}</div>`}
+ else if(t.status==='lost')acts=`<div class="big-msg"><h2>Spillet er slut</h2><p>${t.blind?`I klarede ${t.blindDone} level${t.blindDone===1?'':'s'} i blind mode – flot!`:`I nåede til level ${t.level}. Godt kæmpet!`}</p><p class="mut">Hvad kan I gøre anderledes næste gang? Snak om det bagefter – ikke under spillet.</p><button data-retry="1">Prøv igen fra level 1</button></div>`;
+ return `<div class="grid" style="max-width:900px;margin:auto"><section class="table">${status}${mates}<div class="center">${center}</div><div><p class="small mut" style="text-align:center;margin:0">${canPlay?'Dine kort – klik på dit laveste kort for at lægge det':'Dine kort – kun du kan se dem'}</p>${hand}</div>${evl}${acts}</section>${rules}${tools}</div>`}
 
 class Student{
  constructor(root,o={}){this.root=root;this.demo=!!o.demo;this.L={};this.you=null;this.err='';this.code='';this.prefill=o.code||'';this.pre=o.name||'';
