@@ -455,20 +455,26 @@ class Dice{
   const a=this.samples[0],b=this.samples[this.samples.length-1],dt=Math.max(16,b.t-a.t);let vx=(b.x-a.x)/dt*16,vy=(b.y-a.y)/dt*16;
   if(Math.hypot(vx,vy)<5){const g=Math.random()*Math.PI*2,s=13+Math.random()*8;vx=Math.cos(g)*s;vy=Math.sin(g)*s}this.throw(vx,vy)}
  quick(){if(this.busy||this.hold||!this.can())return;A();this.res.className='res';sfx.rattle();const g=Math.random()*Math.PI*2,s=17+Math.random()*10;this.throw(Math.cos(g)*s,Math.sin(g)*s)}
- throw(vx,vy){const sp=Math.hypot(vx,vy),mx=42;if(sp>mx){vx*=mx/sp;vy*=mx/sp}this.vx=vx;this.vy=vy;this.busy=true;this.val=d6();this.t0=performance.now();if(!this.G)this.cube.style.transition='none';this.vl=this.G?(this.lift?3:7):0;this.lift=this.G?this.lift:0;this.t.classList.add('rolling');
+ throw(vx,vy){const sp=Math.hypot(vx,vy),mx=42;if(sp>mx){vx*=mx/sp;vy*=mx/sp}this.vx=vx;this.vy=vy;this.busy=true;this.val=0;this.t0=performance.now();this.v0=Math.max(1,Math.hypot(vx,vy));this.tax=[Math.random()-.5,Math.random()-.5,Math.random()-.5];this.tsp=.12+Math.random()*.3;this.tcs=[(Math.random()-.5)*14,(Math.random()-.5)*14];if(!this.G)this.cube.style.transition='none';this.vl=this.G?(this.lift?3:7):0;this.lift=this.G?this.lift:0;this.t.classList.add('rolling');
   const step=()=>{if(this.dead)return;const{W,H}=this.dims(),m=14;this.x+=this.vx;this.y+=this.vy;let hit=0;
    if(this.x<m){this.x=m;this.vx=-this.vx*.72;hit=Math.abs(this.vx)}else if(this.x>W-this.S-m){this.x=W-this.S-m;this.vx=-this.vx*.72;hit=Math.abs(this.vx)}
    if(this.y<m){this.y=m;this.vy=-this.vy*.72;hit=Math.max(hit,Math.abs(this.vy))}else if(this.y>H-this.S-m){this.y=H-this.S-m;this.vy=-this.vy*.72;hit=Math.max(hit,Math.abs(this.vy))}
    if(hit>1.5)sfx.clack(Math.min(1,hit/20));
-   this.vx*=.965;this.vy*=.965;const v=Math.hypot(this.vx,this.vy);if(this.G){if(v>.05)this.spin(this.vy,0,-this.vx,v/(this.S/2)*.85);this.vl-=1.4;this.lift=Math.min(60,Math.max(0,this.lift+this.vl));if(this.lift===0&&this.vl<0){if(this.vl<-4)sfx.clack(Math.min(1,-this.vl/14));this.vl=Math.abs(this.vl)>2?-this.vl*.38:0}}else{this.rx+=this.vy*3.1+v*.5;this.ry+=this.vx*3.1+v*.4}this.draw();
+   this.vx*=.965;this.vy*=.965;const v=Math.hypot(this.vx,this.vy);if(this.G){if(v>.05)this.spin(this.vy,0,-this.vx,v/(this.S/2)*.85);this.spin(...this.tax,this.tsp*v/this.v0);this.vl-=1.4;this.lift=Math.min(60,Math.max(0,this.lift+this.vl));if(this.lift===0&&this.vl<0){if(this.vl<-4)sfx.clack(Math.min(1,-this.vl/14));this.vl=Math.abs(this.vl)>2?-this.vl*.38:0}}else{this.rx+=this.vy*3.1+v*.5+this.tcs[0]*v/this.v0;this.ry+=this.vx*3.1+v*.4+this.tcs[1]*v/this.v0}this.draw();
    if(v<.9||performance.now()-this.t0>2600)this.settle();else this.raf=requestAnimationFrame(step)};
   this.raf=requestAnimationFrame(step)}
- settle3D(){const T=this.G.T,v=this.val,n=new T.Vector3(...DIE_N[v]),qb=new T.Quaternion().setFromUnitVectors(n,new T.Vector3(0,1,0));let best=null,bd=-1;
-  for(let k=0;k<36;k++){const qt=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),k*Math.PI/18).multiply(qb);const d=Math.abs(this.q.dot(qt));if(d>bd){bd=d;best=qt}}
+ settle3D(){const T=this.G.T,up=new T.Vector3(0,1,0);let v=1,nw=null,by=-2;
+  for(const f of [1,2,3,4,5,6]){const w=new T.Vector3(...DIE_N[f]).applyQuaternion(this.q);if(w.y>by){by=w.y;v=f;nw=w}}
+  this.val=v;const best=new T.Quaternion().setFromUnitVectors(nw.normalize(),up).multiply(this.q);
   const q0=this.q.clone(),l0=this.lift,t0=performance.now(),dur=420;sfx.clack(.35);
   const st=()=>{if(this.dead)return;const k=Math.min(1,(performance.now()-t0)/dur),e=1-Math.pow(1-k,3);this.q.copy(q0).slerp(best,e);this.lift=l0*(1-e);this.draw();
    if(k<1)this.raf=requestAnimationFrame(st);else{this.q.copy(best);this.lift=0;this.draw();this.busy=false;this.t.classList.remove('rolling');this.res.textContent=v===6?'6!':v;this.res.className='res show'+(v===6?' six':'');this.cb(v)}};this.raf=requestAnimationFrame(st)}
- settle(){if(this.G)return this.settle3D();const[tx,ty]=SHOW[this.val];this.rx=Math.round(this.rx/360)*360+tx;this.ry=Math.round(this.ry/360)*360+ty;this.cube.style.transition='transform .5s cubic-bezier(.2,.9,.3,1.25)';this.draw();sfx.clack(.35);
+ settle(){if(this.G)return this.settle3D();
+  {const N={1:[0,0,1],6:[0,0,-1],3:[1,0,0],4:[-1,0,0],2:[0,-1,0],5:[0,1,0]},front=(A,B)=>{const a=A*Math.PI/180,b=B*Math.PI/180;let bz=-2,fv=1;for(const f in N){const[x,y,z]=N[f],z1=-x*Math.sin(b)+z*Math.cos(b),z2=y*Math.sin(a)+z1*Math.cos(a);if(z2>bz){bz=z2;fv=+f}}return fv},
+   cd=(t,c)=>{let d=((t-c)%360+540)%360-180;return d};const v=d6();let best=null,bs=1e9;
+   for(const A of [0,90,180,270])for(const B of [0,90,180,270])if(front(A,B)===v){const da=cd(A,this.rx),db=cd(B,this.ry),sc=Math.abs(da)+Math.abs(db);if(sc<bs){bs=sc;best=[da,db]}}
+   this.val=v;this.rx+=best[0];this.ry+=best[1]}
+  this.cube.style.transition='transform .5s cubic-bezier(.2,.9,.3,1.25)';this.draw();sfx.clack(.35);
   setTimeout(()=>{if(this.dead)return;this.cube.style.transition='none';this.busy=false;this.t.classList.remove('rolling');this.res.textContent=this.val===6?'6!':this.val;this.res.className='res show'+(this.val===6?' six':'');this.cb(this.val)},520)}
 }
 
