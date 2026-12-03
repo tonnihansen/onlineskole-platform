@@ -218,6 +218,8 @@ button.gb{cursor:pointer}
 .codechip{margin:0;display:flex;align-items:center;gap:10px;font:600 20px Fredoka,sans-serif}.codechip b{letter-spacing:.1em;color:var(--red)}
 @container (max-width:640px){.share{grid-template-columns:minmax(0,1fr)}.qrbox{justify-self:start}}
 [hidden]{display:none!important}
+.tturn .tray{height:clamp(240px,34vh,340px)}
+.tev .card{padding:12px 16px}.tev .card h2{font-size:18px;margin-bottom:6px}
 /* toast */
 .toast{position:fixed;left:50%;top:76px;transform:translate(-50%,-20px);opacity:0;pointer-events:none;background:#1e1a17;color:#fff;padding:12px 20px;border-radius:14px;font:600 18px Fredoka,sans-serif;transition:.25s;z-index:50;max-width:90%;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.3)}
 .toast.show{opacity:1;transform:translate(-50%,0)}.toast.good{background:#1f7a52}.toast.bad{background:var(--red)}.toast.big{font-size:26px;background:var(--gold);color:#2b1b00}
@@ -746,7 +748,7 @@ class Host{
  render(force){const s=this.s,key=s.phase;if(key==='setup'&&this.key==='setup'&&!force)return;
   const r=$(this.root,'.ren'),keep=r?{v:r.value,f:document.activeElement===r}:null,sy=window.scrollY;
   const sk=key==='middle'||key==='steal'||key==='timeset'?'play':key;
-  if(sk!==this.key||key==='setup'){if(this.dice){this.dice.destroy();this.dice=null}this.key=sk;this.root.innerHTML=`<div class="hd"></div><div class="bd">${sk==='unwrap'?'<section class="card"><div class="stage"></div></section>':''}${sk==='play'?`<div class="ttop"></div><div class="sg2"><div class="boardcol"><div class="tboard"></div></div><div class="tside">`:''}${sk==='play'&&this.P('teacher')?`<section class="card tturn"><div class="phrow"><h2 style="margin:0">Din terning</h2><div class="tchip"></div></div><div class="pickw"></div><div class="tray" tabindex="0" role="button" aria-label="Terning"></div><div class="actions"><button class="btn big" data-act="quick">${dieIcon()} Slå</button></div></section>`:''}${sk==='play'?`<div class="tev"></div></div></div><div class="tset"></div>`:''}<div class="tdyn"></div></div>`;
+  if(sk!==this.key||key==='setup'){if(this.dice){this.dice.destroy();this.dice=null}this.key=sk;this.root.innerHTML=`<div class="hd"></div><div class="bd">${sk==='unwrap'?'<section class="card"><div class="stage"></div></section>':''}${sk==='play'?`<div class="ttop"></div>`:''}${sk==='play'&&this.P('teacher')?`<section class="card tturn"><div class="phrow"><h2 style="margin:0">Din terning</h2><div class="tchip"></div></div><div class="pickw"></div><div class="tray" tabindex="0" role="button" aria-label="Terning"></div><div class="actions"><button class="btn big" data-act="quick">${dieIcon()} Slå</button></div></section>`:''}${sk==='play'?`<div class="tev"></div><div class="tboard"></div><div class="tset"></div>`:''}<div class="tdyn"></div></div>`;
    if(sk==='play'&&this.P('teacher'))this.dice=new Dice($(this.root,'.tray'),v=>this.tRoll(v),()=>this.tCan())}
   $(this.root,'.hd').innerHTML=head('Lærer',s.code,'')+(this.online()&&s.code&&this.conn===false?'<span class="chip" style="background:#fff;color:var(--red)">Forbindelsen er tabt – prøver igen …</span>':'');
   setH($(this.root,'.tdyn'),key==='setup'?this.vSetup():key==='lobby'?this.vLobby():key==='donate'?this.vDonate():key==='unwrap'?this.vUnwrap():key==='done'?this.vDone():'');
