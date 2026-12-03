@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Mind – Onlineskolen</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;800;900&family=Oswald:wght@500;700&family=Rubik+Dirt&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="/pakkeleg/qrcode.js"></script>
+<style>
+/* VOICE: rolig og samlet – "vi er ét hold"; korte sætninger til 6.–9. klasse
+   IDEA: bordet i mørket; bunken lyser i midten som kortenes eget lys
+   PICTURE: bunkens øverste kort + elevens egne kort nederst
+   COLOUR and TYPE: næsten sort, varm orange/guld fra æsken · Oswald + Nunito, tallene i en ru skrift som på kortene
+   LAYOUT: topbjælke som i de andre spil; derunder holdets bord */
+:root{color-scheme:dark;--bg:#07080d;--panel:#12141d;--panel2:#191c28;--line:#2a2e3e;--ink:#f4efe6;--mut:#a9adbd;--or:#f08a24;--or2:#b8580f;--gold:#f6b13c;--ok:#7fd18f;--bad:#ff6b5e;--blue:#8fb7ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(900px 500px at 50% -120px,#2a1a0c,transparent),var(--bg);color:var(--ink);font:17px/1.5 Nunito,system-ui,sans-serif;min-height:100vh;overflow-x:clip}
+h1,h2,h3{font-family:Oswald,sans-serif;font-weight:700;line-height:1.1;margin:0 0 .4em;text-wrap:balance;letter-spacing:.01em}
+h2{font-size:26px}h3{font-size:19px}p{margin:0 0 8px}
+button,select,input{font:inherit;color:inherit}
+button{background:var(--or);border:0;border-radius:12px;padding:10px 16px;min-height:44px;cursor:pointer;font-weight:800;color:#1a0d02}
+button:hover{filter:brightness(1.1)}button:disabled{opacity:.4;cursor:not-allowed;filter:none}
+button.sec{background:transparent;border:1px solid var(--line);color:var(--ink)}
+button.sm{min-height:34px;padding:4px 10px;font-size:15px}
+button.big{font-size:21px;padding:14px 22px;min-height:58px}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+input,select{background:#0b0c12;border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;font-size:16px}
+label{display:grid;gap:5px;font-weight:800}
+.hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:linear-gradient(90deg,#1b0f05,#3a1d07 60%,#1b0f05);border-bottom:1px solid #5a3412;color:#fff;padding:10px max(3vw,14px);position:sticky;top:0;z-index:5}
+.logo{font:700 24px Oswald,sans-serif;text-decoration:none;color:var(--gold);letter-spacing:.03em}.role{opacity:.85}.sp{flex:1}
+.hchip{background:rgba(255,255,255,.1);padding:5px 12px;border-radius:99px;white-space:nowrap;color:#fff;text-decoration:none}.hchip b{font-family:Oswald;letter-spacing:.08em}
+.bd{padding:18px max(3vw,14px) 60px;max-width:1240px;margin:0 auto}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px}
+.grid{display:grid;gap:18px}
+@media(min-width:900px){.two{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}}
+.mut{color:var(--mut)}.small{font-size:14px}.err{color:var(--bad);font-weight:800;min-height:1.4em}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.code{font-family:Oswald;font-size:clamp(38px,6vw,58px);color:var(--gold);letter-spacing:.12em;line-height:1}
+.share{display:flex;gap:18px;align-items:center;flex-wrap:wrap}.qr{background:#fff;border-radius:10px;padding:6px;line-height:0}
+.chip{background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:15px;display:inline-flex;gap:6px;align-items:center}
+/* ---- talkort tegnet som på de rigtige kort ---- */
+.nc{--w:110px;width:var(--w);aspect-ratio:63/96;border-radius:calc(var(--w)*.08);position:relative;flex:none;container-type:inline-size;
+ background:radial-gradient(circle at 50% 50%,#fffaf0 0,#f3ecdf 13%,#c9cdd6 24%,#5d6f8e 38%,#1a2234 54%,#07090f 70%);box-shadow:0 8px 22px #000b,inset 0 0 0 1px #ffffff14;color:#0a0a0a}
+.nc b{position:absolute;inset:0;display:grid;place-items:center;font:400 48cqw/1 "Rubik Dirt",Oswald,sans-serif;letter-spacing:-.02em;text-shadow:0 0 4cqw #fff}
+.nc b.l3{font-size:38cqw}
+.nc i{position:absolute;font:500 11cqw/1 Oswald,sans-serif;color:#fff;font-style:normal}
+.nc i:nth-of-type(1){left:7%;top:5%}.nc i:nth-of-type(2){right:7%;top:5%}.nc i:nth-of-type(3){left:7%;bottom:5%}.nc i:nth-of-type(4){right:7%;bottom:5%}
+.back{width:var(--w,110px);aspect-ratio:63/96;border-radius:calc(var(--w,110px)*.08);background:url(/themind/kort/bagside.jpg) center/cover;box-shadow:0 6px 16px #000a;flex:none}
+.slot{width:var(--w);aspect-ratio:63/96;border-radius:calc(var(--w)*.08);border:2px dashed var(--line);display:grid;place-items:center;color:var(--mut);text-align:center;font-size:14px;padding:8px}
+@media(prefers-reduced-motion:no-preference){.new{animation:drop .45s cubic-bezier(.2,.9,.3,1.2)}@keyframes drop{from{transform:translateY(-60px) rotate(-8deg) scale(1.15);opacity:0}}
+ .shake{animation:shake .5s}@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+ .pulse{animation:pulse 1.6s ease-in-out infinite}@keyframes pulse{50%{box-shadow:0 0 0 8px #f6b13c33,0 8px 22px #000b}}}
+/* ---- bordet ---- */
+.table{background:radial-gradient(500px 260px at 50% 45%,#1d2333,#0b0d14 70%);border:1px solid var(--line);border-radius:22px;padding:18px;display:grid;gap:16px}
+.status{display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.lvl{display:flex;gap:12px;align-items:center}.lvl img{width:62px;border-radius:7px;box-shadow:0 4px 12px #000a}
+.lvl b{font:700 30px Oswald;color:var(--gold);display:block;line-height:1}
+.tokens{display:flex;gap:18px;flex-wrap:wrap}.tok{display:flex;gap:4px;align-items:center}.tok img{width:30px;border-radius:4px;box-shadow:0 2px 6px #000a}.tok img.gone{opacity:.15;filter:grayscale(1)}
+.tok span{font-size:14px;color:var(--mut);margin-right:4px}
+.mates{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.mate{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:8px 12px;display:grid;gap:4px;justify-items:center;min-width:110px}
+.mate.me{border-color:var(--or2)}.mate.rdy{border-color:var(--ok);box-shadow:0 0 0 2px #7fd18f33}
+.mate .nm{font-weight:900}.mini{display:flex;gap:2px;min-height:26px}.mini .back{--w:17px;border-radius:3px;box-shadow:none}
+.center{display:flex;gap:24px;align-items:center;justify-content:center;flex-wrap:wrap;min-height:200px}
+.pile{position:relative;display:grid;justify-items:center;gap:6px}
+.under{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;max-width:320px}.under .nc{--w:34px;box-shadow:none}
+.ev{text-align:center;font-size:19px;font-weight:800;min-height:1.6em}.ev.bad{color:var(--bad)}.ev.good{color:var(--ok)}.ev.stop{color:var(--gold)}
+.hand{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding:6px}
+.hand .nc{--w:96px}.hand button.ncb{background:none;padding:0;border-radius:10px;min-height:0}.hand .dim{opacity:.55}
+.hand button.ncb .nc{outline:3px solid var(--gold);outline-offset:3px}
+.acts{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.vote{background:#2b2109;border:1px solid var(--gold);border-radius:14px;padding:14px;text-align:center;display:grid;gap:10px;justify-items:center}
+.big-msg{text-align:center;display:grid;gap:12px;justify-items:center;padding:10px}
+.big-msg img{width:150px;border-radius:12px;box-shadow:0 10px 30px #000c}
+.rules{font-size:16px}.rules li{margin-bottom:4px}
+.helpb{border-color:var(--gold);background:#3a2a0c;color:#fff}
+/* ---- lærer ---- */
+.teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.team{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;display:grid;gap:8px;align-content:start}
+.team h3{display:flex;justify-content:space-between;gap:8px;align-items:center;margin:0}
+.tg{font-size:13px;border-radius:6px;padding:1px 8px;background:var(--panel2);border:1px solid var(--line);font-family:Nunito;font-weight:800}
+.tg.play{border-color:var(--ok);color:var(--ok)}.tg.lost{border-color:var(--bad);color:var(--bad)}.tg.won{border-color:var(--gold);color:var(--gold)}
+.tm{display:flex;justify-content:space-between;gap:6px;align-items:center;font-size:15px;border-bottom:1px solid var(--line);padding:3px 0}
+.cards{display:flex;gap:3px;flex-wrap:wrap}.cards span{background:#e9e3d6;color:#111;border-radius:4px;padding:0 4px;font:500 13px Oswald}
+table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+.log{max-height:220px;overflow:auto;font-size:14px}
+.alert{background:#3a2a0c;border:1px solid var(--gold);border-radius:12px;padding:10px 14px}
+.demo{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:10px;padding:10px}
+.pane{border:2px dashed var(--line);border-radius:14px;overflow:hidden;position:relative}.pl{position:absolute;right:8px;top:8px;z-index:9;background:#000a;padding:2px 8px;border-radius:6px;font-size:13px}
+.demo .two{grid-template-columns:minmax(0,1fr)}.demo .hand .nc{--w:70px}
+@media(max-width:1100px){.demo{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.hand .nc{--w:78px}.nc.top{--w:120px!important}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+{
+/* ---------- småting ---------- */
+const $=(r,s)=>r.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rnd=n=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n};
+const pick=a=>a[rnd(a.length)];
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const uid=()=>Math.random().toString(36).slice(2,10);
+const secret=()=>{const a=new Uint8Array(16);crypto.getRandomValues(a);return Array.from(a,x=>x.toString(36).padStart(2,'0')).join('')};
+const mk=k=>({get(n){try{return window[k].getItem(n)}catch(e){return null}},set(n,v){try{window[k].setItem(n,v)}catch(e){}},del(n){try{window[k].removeItem(n)}catch(e){}}});
+const store=mk('localStorage'),sstore=mk('sessionStorage');
+const K='/themind/kort/';
+const card=(v,cls='')=>`<div class="nc ${cls}" role="img" aria-label="Kort ${v}"><i>${v}</i><i>${v}</i><i>${v}</i><i>${v}</i><b class="${v>=100?'l3':''}" aria-hidden="true">${v}</b></div>`;
+const backs=(n,w)=>Array.from({length:n},()=>`<div class="back" style="--w:${w}px"></div>`).join('');
+
+/* ---------- regler ---------- */
+const CFG={2:{max:12,lives:2},3:{max:10,lives:3},4:{max:8,lives:4}};
+const REWARD={2:'stjerne',3:'liv',5:'stjerne',6:'liv',8:'stjerne',9:'liv'};
+const MAXL=5,MAXS=3;
+const RULES=[
+ 'I er ét hold og spiller sammen mod spillet – ikke mod hinanden.',
+ 'Alle får kort med tal fra 1 til 100. På niveau 1 får I ét kort hver, på niveau 2 to kort hver og så videre.',
+ 'Holdet skal lægge alle kort i bunken i stigende rækkefølge – det laveste først.',
+ 'Der er ingen tur. Du lægger dit laveste kort, når du føler, at det er tid.',
+ 'I må ikke sige, skrive eller vise jeres tal – heller ikke i Teams. Ingen hemmelige tegn!',
+ 'Tip: Jo lavere kort, jo tidligere lægger man det. Har du 5, lægger du det hurtigt. Har du 80, venter du længe.',
+ 'Lægger nogen et kort for tidligt, mister holdet et liv. Alle kort, der er lavere, bliver lagt væk, og I fortsætter på samme niveau.',
+ 'Før hvert niveau trykker alle på ✋ "Jeg er klar". Har I brug for at samle jer igen, kan alle trykke ✋ Stop.',
+ 'Kastestjerne: Hvis alle er enige, lægger alle deres laveste kort frem med tallet opad.',
+ 'Klarer I niveau 2, 3, 5, 6, 8 og 9, får I et ekstra liv eller en kastestjerne.'];
+const BOTN=['Testspiller Alma','Testspiller Bo','Testspiller Carl','Testspiller Dina','Testspiller Emil','Testspiller Frida','Testspiller Gustav','Testspiller Hannah'];
+
+/* ---------- oplæsning og lyd ---------- */
+function speak(t){try{const ss=window.speechSynthesis;if(!ss)return;ss.cancel();const u=new SpeechSynthesisUtterance(String(t).replace(/<[^>]+>/g,''));u.lang='da-DK';u.rate=.95;const v=ss.getVoices().find(v=>/^da/i.test(v.lang));if(v)u.voice=v;ss.speak(u)}catch(e){}}
+let AC=null;function tone(f,d=.15,type='sine',vol=.12,delay=0){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const t=AC.currentTime+delay,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d)}catch(e){}}
+const SND={play:()=>tone(520,.12,'triangle'),bad:()=>{tone(180,.35,'sawtooth',.08);tone(140,.4,'sawtooth',.08,.12)},win:()=>[523,659,784,1046].forEach((f,i)=>tone(f,.25,'triangle',.1,i*.11)),star:()=>[900,1200].forEach((f,i)=>tone(f,.18,'sine',.1,i*.08)),stop:()=>tone(330,.25,'square',.05),lost:()=>[392,330,262].forEach((f,i)=>tone(f,.35,'triangle',.1,i*.2))};
+let muted=store.get('themind-lyd')==='0';
+
+/* ---------- forbindelse (samme opbygning som Varulv) ---------- */
+const SB_URL='https://vumooghgnvzdkgulodki.supabase.co',SB_KEY='sb_publishable_4Fbp1Yc9PT2-nJnliEvb8A_LE_m4XmP';
+let sb=null;try{sb=window.supabase.createClient(SB_URL,SB_KEY,{realtime:{params:{eventsPerSecond:40}}})}catch(e){}
+const DEMO=new URLSearchParams(location.search).has('demo');
+const LOCAL=new Map(),CH=new Map();
+const bus={
+ sub(name,fn){if(!LOCAL.has(name))LOCAL.set(name,new Set());LOCAL.get(name).add(fn);let ready=Promise.resolve(true);
+  if(!DEMO&&sb){if(!CH.has(name)){const ch=sb.channel(name,{config:{broadcast:{self:false}}});ch.on('broadcast',{event:'m'},({payload})=>bus.deliver(name,payload));
+    const r=new Promise(res=>{let d=false;ch.subscribe(st=>{if(st==='SUBSCRIBED'){if(!d){d=true;res(true)}bus.deliver(name,{t:'_conn',ok:true})}else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'||st==='CLOSED'){bus.deliver(name,{t:'_conn',ok:false});if(!d){d=true;res(false)}}})});
+    CH.set(name,{ch,ready:r})}ready=CH.get(name).ready}
+  return{ready,off(){const s=LOCAL.get(name);if(!s)return;s.delete(fn);if(!s.size){LOCAL.delete(name);const c=CH.get(name);if(c){try{sb.removeChannel(c.ch)}catch(e){}CH.delete(name)}}}}},
+ send(name,m){const c=JSON.parse(JSON.stringify(m));setTimeout(()=>bus.deliver(name,c),0);if(!CH.has(name))return;
+  /* send i kø, og erstat en ældre tilstand til samme kanal med den nyeste */
+  const i=(m.t==='pub'||m.t==='you')?Q.findIndex(q=>q.name===name&&q.m.t===m.t):-1;if(i>=0)Q[i].m=m;else Q.push({name,m});if(!QT)QT=setInterval(flushQ,60)},
+ deliver(name,m){const s=LOCAL.get(name);if(s)[...s].forEach(f=>{try{f(m)}catch(e){console.error(e)}})}};
+const Q=[];let QT=null;
+function flushQ(){for(let n=0;n<3&&Q.length;n++){const{name,m}=Q.shift(),x=CH.get(name);if(x){try{x.ch.send({type:'broadcast',event:'m',payload:m})}catch(e){}}}if(!Q.length){clearInterval(QT);QT=null}}
+const pubName=c=>'themind-'+c,privName=(c,k)=>'themind-'+c+'-'+k;
+
+/* ---------- kryptering af elevens hemmelige kanal ---------- */
+const b64=buf=>{let s='';new Uint8Array(buf).forEach(b=>s+=String.fromCharCode(b));return btoa(s)};
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const RSA={name:'RSA-OAEP',hash:'SHA-256'};
+async function genKeys(){const k=await crypto.subtle.generateKey({...RSA,modulusLength:2048,publicExponent:new Uint8Array([1,0,1])},true,['encrypt','decrypt']);return{pub:await crypto.subtle.exportKey('jwk',k.publicKey),priv:await crypto.subtle.exportKey('jwk',k.privateKey)}}
+async function encFor(pub,obj){const k=await crypto.subtle.importKey('jwk',pub,RSA,false,['encrypt']);return b64(await crypto.subtle.encrypt(RSA,k,new TextEncoder().encode(JSON.stringify(obj))))}
+async function decWith(priv,s){const k=await crypto.subtle.importKey('jwk',priv,RSA,false,['decrypt']);return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt(RSA,k,unb64(s))))}
+
+/* ================= SPILLET (kører i lærerens browser) ================= */
+let S=null;
+const P=id=>S.players.find(p=>p.id===id);
+const nm=id=>{const p=P(id);return p?p.name:'–'};
+const TM=id=>S.teams.find(t=>t.id===id);
+const log=t=>{S.log.unshift(new Date().toLocaleTimeString('da-DK',{hour:'2-digit',minute:'2-digit'})+' · '+t);if(S.log.length>150)S.log.pop()};
+const list=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' og '+a[a.length-1];
+function fresh(){return{code:'',phase:'lobby',size:2,manual:false,players:[],teams:[],help:{},log:[],evn:0}}
+
+function makeTeams(){const ids=shuffle(S.players.map(p=>p.id)),n=ids.length;S.teams=[];S.players.forEach(p=>p.team=null);if(!n)return;
+ let k=Math.max(1,Math.ceil(n/S.size));while(k>1&&n/k<2)k--;while(Math.ceil(n/k)>4)k++;
+ for(let i=0;i<k;i++)S.teams.push(newTeam(i+1));ids.forEach((id,i)=>{const t=S.teams[i%k];t.members.push(id);P(id).team=t.id})}
+function newTeam(no){return{id:'t'+uid(),no,members:[],level:0,max:0,lives:0,stars:0,blind:false,blindDone:0,best:0,hands:{},pile:[],disc:[],ready:{},status:'idle',starProp:null,ev:null,until:0,lastPlayAt:0,reward:null,reveal:null}}
+const teamErr=t=>t.members.length<2?'skal have mindst 2 spillere':t.members.length>4?'må højst have 4 spillere':'';
+function ev(t,k,txt,extra={}){t.ev={k,txt,n:++S.evn,...extra}}
+function startTeam(t){const c=CFG[t.members.length];if(!c){t.status='idle';return}
+ Object.assign(t,{level:1,max:c.max,lives:c.lives,stars:1,blind:false,blindDone:0,reveal:null});deal(t);ev(t,'start',`Niveau 1 begynder. Tryk ✋ når du er klar.`);log(`Hold ${t.no} starter (${t.members.map(nm).join(', ')}).`)}
+function deal(t){const d=shuffle(Array.from({length:100},(_,i)=>i+1));t.hands={};t.members.forEach((id,i)=>t.hands[id]=d.slice(i*t.level,(i+1)*t.level).sort((a,b)=>a-b));
+ Object.assign(t,{pile:[],disc:[],ready:{},status:'concentrate',starProp:null,reward:null,reveal:null,until:0,stopBy:null})}
+const left=t=>t.members.reduce((s,id)=>s+(t.hands[id]||[]).length,0);
+function setReady(t,pid){if(t.status!=='concentrate'||t.starProp)return;t.ready[pid]=true;
+ if(t.members.every(id=>t.ready[id])){t.status='play';t.ready={};t.lastPlayAt=Date.now();t.stopBy=null;ev(t,'go',t.blind?'Spil! Kortene lægges med bagsiden opad.':'Spil! Læg dit kort, når du føler, at det er tid.')}}
+function doStop(t,pid){if(t.status!=='play'||t.starProp)return;t.status='concentrate';t.ready={};t.stopBy=pid;ev(t,'stop',`✋ Stop! ${nm(pid)} beder om koncentration. Tryk ✋, når du er klar igen.`);log(`Hold ${t.no}: ${nm(pid)} sagde stop.`)}
+function play(t,pid,v){if(t.status!=='play'||t.starProp)return false;const h=t.hands[pid];if(!h||!h.length||h[0]!==v)return false;
+ h.shift();const lower={};t.members.forEach(id=>{if(id===pid)return;const l=(t.hands[id]||[]).filter(x=>x<v);if(l.length)lower[id]=l});
+ const bad=Object.keys(lower).length>0;t.lastPlayAt=Date.now();
+ if(t.blind){t.pile.push({v,by:pid,bad});ev(t,'play',`${nm(pid)} lagde et kort.`);if(!left(t))return blindEnd(t),true;return true}
+ t.pile.push({v,by:pid,bad});
+ if(!bad){ev(t,'play',`${nm(pid)} lagde ${v}.`,{v});if(!left(t))levelWon(t);return true}
+ for(const[id,l]of Object.entries(lower)){t.hands[id]=t.hands[id].filter(x=>x>v);l.forEach(x=>t.disc.push({v:x,by:id,why:'fejl'}))}
+ t.lives--;const who=Object.entries(lower).map(([id,l])=>`${nm(id)} havde ${list(l.map(String))}`);
+ log(`Hold ${t.no}: fejl på niveau ${t.level} – ${nm(pid)} lagde ${v}, men ${who.join('; ')}.`);
+ if(t.lives<=0){t.lives=0;t.status='lost';ev(t,'lost',`Ups! ${nm(pid)} lagde ${v}, men ${list(who)}. Det var jeres sidste liv.`,{v});log(`Hold ${t.no} tabte på niveau ${t.level}.`);return true}
+ ev(t,'bad',`Ups! ${nm(pid)} lagde ${v}, men ${list(who)}. I mister et liv, og de lave kort lægges væk.`,{v});
+ if(!left(t))levelWon(t);else{t.status='concentrate';t.ready={}}return true}
+function levelWon(t){t.best=Math.max(t.best,t.blind?t.best:t.level);let r=REWARD[t.level]||null;
+ if(r==='liv'){if(t.lives<MAXL)t.lives++;else r='maks-liv'}if(r==='stjerne'){if(t.stars<MAXS)t.stars++;else r='maks-stjerne'}
+ t.reward=r;if(t.blind)t.blindDone=t.level;
+ if(t.level>=t.max){t.status='won';ev(t,'won',t.blind?`I klarede alle ${t.max} niveauer i blind mode! I er ét sind.`:`I har klaret alle ${t.max} niveauer! I har vundet spillet sammen.`);log(`Hold ${t.no} vandt${t.blind?' i blind mode':''}!`);return}
+ t.status='levelwon';t.until=Date.now()+5000;ev(t,'win',`Niveau ${t.level} klaret!`);log(`Hold ${t.no} klarede niveau ${t.level}${t.blind?' (blind)':''}.`)}
+function blindEnd(t){const bad=t.pile.filter(x=>x.bad).length;t.reveal=t.pile.map(x=>x.v);
+ if(bad){t.lives=Math.max(0,t.lives-bad);log(`Hold ${t.no}: ${bad} fejl i blind mode på niveau ${t.level}.`)}
+ if(t.lives<=0){t.status='lost';ev(t,'lost',`Bunken vendes: ${bad} kort lå forkert. Det kostede jeres sidste liv. I klarede ${t.blindDone} niveau${t.blindDone===1?'':'er'} i blind mode.`);return}
+ if(bad){t.status='levelwon';t.until=Date.now()+6500;t.reward=null;t.blindBad=bad;ev(t,'bad',`Bunken vendes: ${bad} kort lå forkert, så I mister ${bad===1?'et liv':bad+' liv'}. Videre til næste niveau!`);t.blindDone=t.level;if(t.level>=t.max){t.status='won';ev(t,'won',`I nåede igennem alle niveauer i blind mode!`)}return}
+ levelWon(t)}
+function nextLevel(t){t.level++;deal(t);ev(t,'start',`Niveau ${t.level}${t.blind?' (blind)':''}: I får ${t.level} kort hver. Tryk ✋, når du er klar.`)}
+function startBlind(t){if(t.status!=='won'||t.blind)return;t.blind=true;t.level=1;t.blindDone=0;deal(t);ev(t,'start','Blind mode! Kortene lægges med bagsiden opad og vendes først, når niveauet er slut. Tryk ✋, når du er klar.');log(`Hold ${t.no} går i blind mode.`)}
+function proposeStar(t,pid){if(t.stars<1||t.starProp||!['play','concentrate'].includes(t.status)||!(t.hands[pid]||[]).length)return;
+ t.starProp={id:uid(),by:pid,yes:{[pid]:true},back:t.status};ev(t,'star',`⭐ ${nm(pid)} foreslår at bruge en kastestjerne. Er alle enige?`)}
+function voteStar(t,pid,id,yes){const sp=t.starProp;if(!sp||sp.id!==id||!t.members.includes(pid))return;
+ if(!yes){t.starProp=null;t.status='concentrate';t.ready={};ev(t,'stop',`${nm(pid)} vil ikke bruge kastestjernen. Tryk ✋, når I er klar igen.`);return}
+ sp.yes[pid]=true;if(!t.members.every(id=>sp.yes[id]))return;
+ t.starProp=null;t.stars--;const shown=[];t.members.forEach(id=>{const h=t.hands[id];if(h&&h.length){const v=h.shift();t.disc.push({v,by:id,why:'stjerne'});shown.push(`${nm(id)}: ${v}`)}});
+ log(`Hold ${t.no} brugte en kastestjerne (${shown.join(', ')}).`);
+ if(!left(t)){levelWon(t);return}
+ t.status='concentrate';t.ready={};ev(t,'star',`⭐ Kastestjerne! I lagde ${shown.join(' · ')} væk. Tryk ✋, når du er klar.`)}
+
+/* ---------- testspillere ---------- */
+const botPlan={};
+function bots(){const now=Date.now();for(const t of S.teams){
+ for(const id of t.members){const p=P(id);if(!p||!p.bot)continue;
+  if(t.starProp&&!t.starProp.yes[id]){const k='v'+t.starProp.id+id;botPlan[k]=botPlan[k]||now+900+rnd(1200);if(now>botPlan[k])voteStar(t,id,t.starProp.id,true);continue}
+  if(t.status==='concentrate'&&!t.ready[id]){const k='r'+t.ev.n+id;botPlan[k]=botPlan[k]||now+700+rnd(1500);if(now>botPlan[k])setReady(t,id);continue}
+  if(t.status==='play'&&!t.starProp){const h=t.hands[id];if(!h||!h.length)continue;const top=t.pile.length?t.pile[t.pile.length-1].v:0;const k='p'+t.lastPlayAt+id;
+   if(!botPlan[k]){const gap=Math.max(1,h[0]-(t.blind?(t.pile.length?Math.max(...t.pile.map(x=>x.v)):0):top));botPlan[k]=t.lastPlayAt+gap*230*(.8+Math.random()*.45)+400}
+   if(now>botPlan[k]){play(t,id,h[0]);return true}}}}}
+
+/* ---------- HOST (lærer) ---------- */
+class Host{
+ constructor(root){this.root=root;S=fresh();this.chans={};this.lastModel={};this.lastPub='';this.showHands=false;this.timer=setInterval(()=>this.tick(),250);
+  this.h={click:e=>this.click(e),change:e=>this.change(e)};for(const k in this.h)root.addEventListener(k,this.h[k])}
+ destroy(){clearInterval(this.timer);for(const k in this.h)this.root.removeEventListener(k,this.h[k]);this.pubSub&&this.pubSub.off();Object.values(this.chans).forEach(c=>c.off())}
+ online(){return !!(sb&&!DEMO&&ME)}
+ async create(){if(this.busy)return;this.busy=true;this.render();
+  try{const k=await genKeys();S.hostPub=k.pub;S.hostPriv=k.priv;const code=await this.newCode();if(!code){this.flash='Kunne ikke oprette spillet. Tjek internettet og genindlæs siden.';return}S.code=code;
+   this.pubSub=bus.sub(pubName(code),m=>this.onPub(m));await this.pubSub.ready;if(this.online())store.set('themind-aktiv',JSON.stringify({code,id:this.sid}));bus.send('themind-announce',{t:'announce',code});this.broadcast()}
+  catch(e){console.error(e);this.flash='Noget gik galt. Genindlæs siden.'}finally{this.busy=false;this.render()}}
+ async newCode(){const C='ABCDEFGHJKMNPQRSTUVWXYZ23456789',gen=()=>Array.from({length:4},()=>pick([...C])).join('');if(!this.online())return gen();
+  for(let i=0;i<8;i++){const code=gen();const{data,error}=await sb.from('themind_sessions').insert({code,teacher_id:ME.user.id}).select('id').single();if(!error&&data){this.sid=data.id;return code}if(error&&!/duplicate|unique/i.test(error.message||''))return null}return null}
+ persist(){if(!this.online()||!this.sid)return;clearTimeout(this.pt);this.pt=setTimeout(async()=>{try{await sb.from('themind_state').upsert({session_id:this.sid,teacher_id:ME.user.id,data:{s:S,at:Date.now()},updated_at:new Date().toISOString()})}catch(e){}},700)}
+ async restore(d,sid){this.sid=sid;S=Object.assign(fresh(),d.s);this.pubSub=bus.sub(pubName(S.code),m=>this.onPub(m));S.players.filter(p=>!p.bot&&p.key).forEach(p=>this.openPriv(p));store.set('themind-aktiv',JSON.stringify({code:S.code,id:sid}));await this.pubSub.ready;this.broadcast()}
+ openPriv(p){if(this.chans[p.id])return;this.chans[p.id]=bus.sub(privName(S.code,p.key),m=>{if(m.from==='stu')this.onPriv(p.id,m);else if(m.t==='_conn'&&m.ok)this.sendModel(p.id,true)})}
+ async onPub(m){if(m.t==='_conn'){this.conn=m.ok;if(m.ok)this.broadcast();else this.render();return}if(m.from!=='stu'||m.code!==S.code)return;
+  if(m.t==='hello'){clearTimeout(this.ht);this.ht=setTimeout(()=>bus.send(pubName(S.code),this.pub()),150);return}
+  if(m.t==='join'&&m.enc){let j;try{j=await decWith(S.hostPriv,m.enc)}catch(e){return}if(!j||typeof j.key!=='string'||j.key.length<16)return;
+   let p=S.players.find(q=>q.key===j.key);
+   if(!p){if(S.players.length>=40){this.openTmp(j.key,'Spillet er fuldt.');return}
+    const name=String(j.name||'').trim().slice(0,20)||'Elev';p={id:'p'+uid(),key:j.key,name,bot:false,team:null};S.players.push(p);log(`${name} er kommet ind.`);
+    if(S.phase==='lobby'&&!S.manual)makeTeams()}
+   this.openPriv(p);this.lastModel[p.id]='';this.broadcast()}}
+ openTmp(k,msg){const c=bus.sub(privName(S.code,k),()=>{});c.ready.then(()=>{bus.send(privName(S.code,k),{t:'deny',from:'host',msg});setTimeout(()=>c.off(),3000)})}
+ onPriv(pid,m){const p=P(pid);if(!p)return;
+  if(m.t==='hello')return this.sendModel(pid,true);
+  if(m.t==='help'){if(m.on){S.help[pid]=new Date().toLocaleTimeString('da-DK',{hour:'2-digit',minute:'2-digit'});log(`${p.name} har brug for hjælp.`)}else delete S.help[pid];return this.broadcast()}
+  const t=p.team&&TM(p.team);if(!t||S.phase!=='play'||!t.members.includes(pid))return;
+  if(m.t==='ready')setReady(t,pid);
+  else if(m.t==='stop')doStop(t,pid);
+  else if(m.t==='play'){if(!play(t,pid,m.v))return this.sendModel(pid,true)}
+  else if(m.t==='star')proposeStar(t,pid);
+  else if(m.t==='vote')voteStar(t,pid,m.id,!!m.yes);
+  else if(m.t==='blind')startBlind(t);
+  else if(m.t==='retry'){if(t.status==='lost'||t.status==='won')startTeam(t)}
+  else return;
+  this.broadcast()}
+ tick(){if(!S||!S.code||S.phase!=='play')return;let ch=false;const now=Date.now();
+  for(const t of S.teams)if(t.status==='levelwon'&&t.until&&now>t.until){nextLevel(t);ch=true}
+  if(bots())ch=true;
+  if(!ch&&S.teams.some(t=>t.members.some(id=>P(id)&&P(id).bot)))ch=JSON.stringify(S.teams.map(t=>[t.ready,t.starProp,t.status]))!==this.lastBotSig;
+  if(ch){this.lastBotSig=JSON.stringify(S.teams.map(t=>[t.ready,t.starProp,t.status]));this.broadcast()}}
+ pub(){return{t:'pub',from:'host',code:S.code,hostKey:S.hostPub,phase:S.phase}}
+ model(pid){const p=P(pid);const base={t:'you',from:'host',name:p.name,phase:S.phase,help:!!S.help[pid]};
+  const t=p.team&&TM(p.team);if(!t)return{...base,team:null};
+  const mates=t.members.map(id=>({id,name:nm(id),n:(t.hands[id]||[]).length,ready:!!t.ready[id],me:id===pid}));
+  if(S.phase==='lobby')return{...base,team:{no:t.no,mates,size:t.members.length,status:'lobby'}};
+  const top=t.pile.length?t.pile[t.pile.length-1]:null;
+  return{...base,team:{no:t.no,mates,size:t.members.length,status:t.status,level:t.level,max:t.max,lives:t.lives,stars:t.stars,blind:t.blind,blindDone:t.blindDone,
+   top:t.blind?null:(top&&top.v),under:t.blind?[]:t.pile.slice(-9,-1).map(x=>x.v),pileN:t.pile.length,reveal:t.reveal,disc:t.disc.map(d=>d.v),reward:t.reward,
+   ev:t.ev,star:t.starProp?{id:t.starProp.id,by:nm(t.starProp.by),mine:!!t.starProp.yes[pid],waiting:t.members.filter(id=>!t.starProp.yes[id]).map(nm)}:null},
+   hand:t.hands[pid]||[],me:pid}}
+ sendModel(pid,force){const p=P(pid);if(!p||p.bot||!p.key)return;const m=this.model(pid),s=JSON.stringify(m);if(!force&&this.lastModel[pid]===s)return;this.lastModel[pid]=s;bus.send(privName(S.code,p.key),m)}
+ broadcast(){if(!S.code)return this.render();const pb=JSON.stringify(this.pub());if(pb!==this.lastPub){this.lastPub=pb;bus.send(pubName(S.code),this.pub())}
+  S.players.forEach(p=>this.sendModel(p.id));this.persist();this.render()}
+ /* --- lærerens handlinger --- */
+ click(e){const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.a==='bot'){const used=S.players.map(p=>p.name);const name=BOTN.find(n=>!used.includes(n))||'Testspiller '+(S.players.length+1);const p={id:'p'+uid(),name,bot:true,team:null};S.players.push(p);
+   if(S.phase==='lobby'&&!S.manual)makeTeams();log(`${name} er tilføjet.`);return this.broadcast()}
+  if(d.a==='shuffle'){S.manual=false;makeTeams();return this.broadcast()}
+  if(d.a==='newteam'){S.teams.push(newTeam(Math.max(0,...S.teams.map(t=>t.no))+1));S.manual=true;return this.broadcast()}
+  if(d.a==='start'){if(this.startErr())return;S.phase='play';S.teams=S.teams.filter(t=>t.members.length);S.teams.forEach((t,i)=>{t.no=i+1;startTeam(t)});log('Spillet er startet.');return this.broadcast()}
+  if(d.a==='kick'){const p=P(d.id);if(!p)return;this.removeFromTeam(p);S.players=S.players.filter(x=>x!==p);delete S.help[p.id];if(p.key){bus.send(privName(S.code,p.key),{t:'kick',from:'host'});const c=this.chans[p.id];setTimeout(()=>c&&c.off(),1500);delete this.chans[p.id]}log(`${p.name} blev taget ud.`);return this.broadcast()}
+  if(d.a==='restart'){const t=TM(d.id);if(t&&!teamErr(t)){startTeam(t);log(`Læreren startede hold ${t.no} forfra.`)}return this.broadcast()}
+  if(d.a==='blind'){const t=TM(d.id);if(t)startBlind(t);return this.broadcast()}
+  if(d.a==='helpok'){delete S.help[d.id];return this.broadcast()}
+  if(d.a==='hands'){this.showHands=!this.showHands;return this.render()}
+  if(d.a==='lobby'){S.phase='lobby';S.teams.forEach(t=>{t.status='idle';t.hands={};t.pile=[]});log('Tilbage til holdinddeling.');return this.broadcast()}
+  if(d.a==='end'){if(!confirm('Afslut spillet for alle?'))return;bus.send(pubName(S.code),{t:'closed',from:'host',code:S.code});store.set('themind-aktiv','');S.phase='end';return this.broadcast()}
+  if(d.a==='new'){store.set('themind-aktiv','');this.destroy();if(DEMO)return route();mountHost()}}
+ change(e){const el=e.target;
+  if(el.dataset.a==='size'){S.size=+el.value;S.manual=false;makeTeams();return this.broadcast()}
+  if(el.dataset.a==='move'){const p=P(el.dataset.id);if(!p)return;S.manual=true;const old=p.team&&TM(p.team);this.removeFromTeam(p);
+   if(el.value){const t=TM(el.value);if(t){t.members.push(p.id);p.team=t.id;if(S.phase==='play'){if(!teamErr(t))startTeam(t);else t.status='idle'}}}
+   if(S.phase==='play'&&old){if(!teamErr(old))startTeam(old);else old.status='idle'}
+   return this.broadcast()}}
+ removeFromTeam(p){const t=p.team&&TM(p.team);if(t){t.members=t.members.filter(x=>x!==p.id);delete t.hands[p.id]}p.team=null}
+ startErr(){if(!S.teams.some(t=>t.members.length))return 'Der er ingen hold endnu.';const bad=S.teams.find(t=>t.members.length&&teamErr(t));if(bad)return `Hold ${bad.no} ${teamErr(bad)}.`;if(S.players.some(p=>!p.team))return 'Nogle spillere er ikke på et hold endnu.';return ''}
+ /* --- visning --- */
+ render(){const r=this.root,f=document.activeElement;
+  /* ingen gentegning mens læreren har en rullemenu åben – ellers lukker den */
+  if(f&&f.tagName==='SELECT'&&r.contains(f)){this.dirty=true;if(!this.waitBlur){this.waitBlur=true;f.addEventListener('blur',()=>{this.waitBlur=false;if(this.dirty){this.dirty=false;this.render()}},{once:true})}return}
+  const sy=r.scrollTop;
+  const head=`<div class="hd"><a class="logo" href="/laerer/themind">The Mind</a><span class="role">Lærer</span><span class="sp"></span>${S.code?`<span class="hchip">Kode <b>${esc(S.code)}</b></span>`:''}${!DEMO&&S.code?`<span class="hchip">${this.conn===false?'⚠️ Forbinder igen …':'🟢 Forbundet'}</span>`:''}${DEMO?'':'<a href="/laerer" class="hchip">Alle spil</a>'}</div>`;
+  let body;
+  if(!S.code)body=`<section class="panel" style="max-width:480px;margin:auto"><h2>${this.flash?'Hov!':'Opretter spillet …'}</h2><p>${esc(this.flash||'Et øjeblik.')}</p></section>`;
+  else if(S.phase==='end')body=`<section class="panel" style="max-width:520px;margin:auto"><h2>Spillet er afsluttet</h2>${this.results()}<button data-a="new">Start et nyt spil</button></section>`;
+  else body=this.helpBar()+(S.phase==='lobby'?this.lobby():this.board());
+  r.innerHTML=head+`<div class="bd">${body}</div>`;r.scrollTop=sy}
+ helpBar(){const h=Object.entries(S.help).filter(([id])=>P(id));if(!h.length)return'';
+  return `<div class="alert" style="margin-bottom:14px" role="alert"><b>🙋 Brug for hjælp:</b> ${h.map(([id,t])=>`<span class="chip">${esc(nm(id))} <span class="mut small">${esc(t)}</span><button class="sec sm" data-a="helpok" data-id="${id}">Klaret</button></span>`).join(' ')}</div>`}
+ teamSelect(p){const o=S.teams.map(t=>`<option value="${t.id}" ${p.team===t.id?'selected':''}>Hold ${t.no}</option>`).join('');return `<select data-a="move" data-id="${p.id}" aria-label="Hold for ${esc(p.name)}"><option value="">Intet hold</option>${o}</select>`}
+ lobby(){const url=`${location.origin}/themind/?kode=${encodeURIComponent(S.code)}`;let qr='';try{const q=qrcode(0,'M');q.addData(url);q.make();qr=q.createSvgTag({cellSize:4,margin:1})}catch(e){}
+  const err=this.startErr();
+  const teams=S.teams.map(t=>`<div class="team"><h3>Hold ${t.no} <span class="tg ${teamErr(t)?'lost':'play'}">${t.members.length} spillere</span></h3>${t.members.length?t.members.map(id=>`<div class="tm"><span>${esc(nm(id))}</span>${this.teamSelect(P(id))}</div>`).join(''):'<p class="mut small">Tomt hold</p>'}${teamErr(t)&&t.members.length?`<p class="err small">Holdet ${teamErr(t)}.</p>`:''}${t.members.length?`<p class="mut small">${CFG[t.members.length]?`Niveau 1–${CFG[t.members.length].max} · ${CFG[t.members.length].lives} liv · 1 kastestjerne`:''}</p>`:''}</div>`).join('');
+  const loose=S.players.filter(p=>!p.team);
+  return `<div class="grid two"><section class="panel grid"><div class="share">${qr?`<div class="qr">${qr}</div>`:''}<div><p class="mut">Eleverne går ind på <b>${esc(location.host)}</b> og skriver koden:</p><div class="code">${esc(S.code)}</div><p class="small mut">Eller scanner QR-koden.</p></div></div>
+   <div><h3>Hold</h3><div class="row" style="margin-bottom:12px"><label style="display:flex;gap:8px;align-items:center">Spillere pr. hold <select data-a="size">${[2,3,4].map(n=>`<option ${S.size===n?'selected':''}>${n}</option>`).join('')}</select></label><button class="sec sm" data-a="shuffle">🔀 Bland holdene</button><button class="sec sm" data-a="newteam">＋ Nyt hold</button><button class="sec sm" data-a="bot">🤖 Tilføj testspiller</button></div>
+   ${S.players.length?`<div class="teams">${teams}</div>`:'<p class="mut">Venter på elever …</p>'}
+   ${loose.length?`<p style="margin-top:10px"><b>Ikke på et hold:</b></p>${loose.map(p=>`<div class="tm"><span>${esc(p.name)}</span>${this.teamSelect(p)}</div>`).join('')}`:''}</div>
+   <p class="err">${S.players.length?esc(err):''}</p><button class="big" data-a="start" ${err?'disabled':''}>Start spillet for alle hold</button></section>
+   <section class="panel"><h3>Spillere (${S.players.length})</h3>${S.players.length?`<table>${S.players.map(p=>`<tr><td>${p.bot?'🤖 ':''}${esc(p.name)}</td><td style="text-align:right"><button class="sec sm" data-a="kick" data-id="${p.id}" aria-label="Fjern ${esc(p.name)}">Fjern</button></td></tr>`).join('')}</table>`:'<p class="mut">Ingen endnu.</p>'}
+   <h3 style="margin-top:18px">Sådan spilles det</h3><ul class="rules mut">${RULES.map(r=>`<li>${esc(r)}</li>`).join('')}</ul></section></div>`}
+ board(){const st={concentrate:'Koncentration',play:'Spiller',levelwon:'Niveau klaret',won:'Vundet!',lost:'Tabt',idle:'Venter'};
+  const teams=S.teams.map(t=>{const top=t.pile.length?t.pile[t.pile.length-1].v:null;
+   return `<div class="team"><h3>Hold ${t.no}${t.blind?' · blind':''} <span class="tg ${t.status==='lost'?'lost':t.status==='won'?'won':'play'}">${st[t.status]||t.status}</span></h3>
+   ${t.status==='idle'?`<p class="err small">Holdet ${esc(teamErr(t)||'venter')}.</p>`:`<div class="row small"><b style="font:700 20px Oswald;color:var(--gold)">Niveau ${t.level}/${t.max}</b><span>❤️ ${t.lives}</span><span>⭐ ${t.stars}</span><span class="mut">Bunke: ${t.blind?t.pile.length+' kort (skjult)':top??'–'}</span>${t.blind?`<span class="mut">Blind klaret: ${t.blindDone}</span>`:''}</div>`}
+   ${t.members.map(id=>{const h=t.hands[id]||[];return `<div class="tm"><span>${P(id)&&P(id).bot?'🤖 ':''}${esc(nm(id))} ${t.ready[id]?'✋':''}</span><span class="cards">${this.showHands?h.map(v=>`<span>${v}</span>`).join(''):`<span class="mut" style="background:none;color:var(--mut)">${h.length} kort</span>`}</span>${this.teamSelect(P(id))}</div>`}).join('')}
+   ${t.ev?`<p class="small ${t.ev.k==='bad'||t.ev.k==='lost'?'err':'mut'}" style="margin:0">${esc(t.ev.txt)}</p>`:''}
+   <div class="row"><button class="sec sm" data-a="restart" data-id="${t.id}" ${teamErr(t)?'disabled':''}>↺ Start holdet forfra</button>${t.status==='won'&&!t.blind?`<button class="sm" data-a="blind" data-id="${t.id}">Blind mode</button>`:''}</div></div>`}).join('');
+  const loose=S.players.filter(p=>!p.team);
+  return `<div class="grid"><div class="row" style="justify-content:space-between"><div class="row"><button class="sec sm" data-a="hands" aria-pressed="${this.showHands}">${this.showHands?'🙈 Skjul elevernes kort':'👁 Vis elevernes kort'}</button><button class="sec sm" data-a="bot">🤖 Tilføj testspiller</button><button class="sec sm" data-a="newteam">＋ Nyt hold</button><button class="sec sm" data-a="lobby">Ny holdinddeling</button></div><button class="sec sm" data-a="end">Afslut spillet</button></div>
+   ${this.showHands?'<p class="small mut" style="margin:0">Pas på, hvis du deler skærm – eleverne kan se kortene.</p>':''}
+   ${loose.length?`<div class="alert"><b>Nye eller ledige spillere:</b> ${loose.map(p=>`<span class="tm" style="display:inline-flex;gap:6px;border:0">${esc(p.name)} ${this.teamSelect(p)}</span>`).join(' ')}<p class="small mut" style="margin:4px 0 0">Når du sætter en spiller på et hold, starter holdet forfra.</p></div>`:''}
+   <div class="teams">${teams}</div>
+   <div class="grid two"><section class="panel">${this.results()}</section><section class="panel"><h3>Hændelser</h3><div class="log">${S.log.map(l=>`<div>${esc(l)}</div>`).join('')}</div></section></div></div>`}
+ results(){const rows=S.teams.filter(t=>t.max).map(t=>`<tr><td>Hold ${t.no}</td><td>${esc(t.members.map(nm).join(', '))}</td><td>${t.best>=t.max?'Alle '+t.max+' ✔':t.best?'Niveau '+t.best:'–'}</td><td>${t.blind||t.blindDone?t.blindDone:''}</td></tr>`).join('');
+  return rows?`<h3>Hvor langt er holdene nået?</h3><table><tr><th>Hold</th><th>Spillere</th><th>Klaret til</th><th>Blind</th></tr>${rows}</table>`:''}
+}
+
+/* ---------- ELEV ---------- */
+function stuHTML(you,L){const t=you.team;
+ const helpBtn=`<button class="sec sm ${you.help?'helpb':''}" data-help="${you.help?0:1}">${you.help?'🙋 Læreren er kaldt – tryk for at fortryde':'🙋 Jeg har brug for hjælp'}</button>`;
+ const rules=`<details class="panel" data-rules="1" ${(L.rules??!(t&&t.status!=='lobby'))?'open':''}><summary style="cursor:pointer;font-weight:800">Sådan spiller man</summary><ul class="rules">${RULES.map(r=>`<li>${esc(r)}</li>`).join('')}</ul><button class="sec sm" data-say="rules">🔊 Læs reglerne op</button></details>`;
+ const tools=`<div class="row" style="justify-content:space-between;margin-top:14px">${helpBtn}<button class="sec sm" data-mute="1">${muted?'🔇 Lyd fra':'🔊 Lyd til'}</button></div>`;
+ if(!t||t.status==='lobby')return `<div class="grid" style="max-width:640px;margin:auto"><section class="panel big-msg"><img src="${K}bagside.jpg" alt="" style="width:110px"><h2>Hej ${esc(you.name)}!</h2>${t?`<p>Du er på <b>Hold ${t.no}</b> sammen med ${esc(list(t.mates.filter(m=>!m.me).map(m=>m.name)))||'…'}.</p>`:'<p>Læreren sætter dig på et hold om lidt.</p>'}<p class="mut">${you.phase==='play'?'De andre er gået i gang. Vent på, at læreren giver dig et hold.':'Vent på, at læreren starter spillet.'}</p></section>${rules}${tools}</div>`;
+ const status=`<div class="status"><div class="lvl"><img src="${K}niveau${Math.min(12,t.level)}.jpg" alt="Niveau ${t.level}"><div><b>Niveau ${t.level}</b><span class="mut small">af ${t.max}${t.blind?' · <span style="color:var(--blue)">blind mode</span>':''}</span></div></div>
+  <div class="tokens"><div class="tok"><span>Liv</span>${Array.from({length:Math.max(t.lives,1)},(_,i)=>`<img src="${K}liv.jpg" alt="" class="${i<t.lives?'':'gone'}">`).join('')}<span class="sr" style="position:absolute;left:-9999px">${t.lives} liv</span></div><div class="tok"><span>Kastestjerner</span>${t.stars?Array.from({length:t.stars},()=>`<img src="${K}stjerne.jpg" alt="">`).join(''):'<span>0</span>'}<span style="position:absolute;left:-9999px">${t.stars} kastestjerner</span></div></div></div>`;
+ const mates=`<div class="mates">${t.mates.map(m=>`<div class="mate ${m.me?'me':''} ${m.ready?'rdy':''}"><span class="nm">${esc(m.name)}${m.me?' (dig)':''}</span><div class="mini">${backs(m.n,17)}</div><span class="small mut">${m.n} kort ${m.ready?'· ✋ klar':''}</span></div>`).join('')}</div>`;
+ const fresh=L.pileN!==t.pileN&&t.pileN>(L.pileN||0);
+ let center;
+ if(t.reveal&&(t.status==='levelwon'||t.status==='lost'||t.status==='won'))center=`<div class="pile"><p class="mut small">Bunken vendes:</p><div class="under" style="max-width:520px">${t.reveal.map((v,i)=>card(v,i&&v<t.reveal[i-1]?'shake':'')).join('')}</div></div>`;
+ else if(t.blind)center=`<div class="pile">${t.pileN?`<div style="position:relative">${t.pileN>1?'<div class="back" style="--w:150px;position:absolute;left:6px;top:6px;opacity:.6"></div>':''}<div class="back ${fresh?'new':''}" style="--w:150px;position:relative"></div></div><span class="mut">${t.pileN} kort i bunken (skjult)</span>`:`<div class="slot" style="--w:150px">Bunken er tom</div>`}</div>`;
+ else center=`<div class="pile">${t.top?card(t.top,'top '+(fresh?'new':'')+(t.ev&&t.ev.k==='bad'&&t.ev.v===t.top?' shake':'')).replace('class="nc','style="--w:150px" class="nc'):`<div class="slot" style="--w:150px">Bunken er tom<br>– det laveste kort skal først</div>`}${t.under.length?`<div class="under">${t.under.map(v=>card(v)).join('')}</div>`:''}</div>`;
+ if(t.disc.length&&!t.reveal)center+=`<div class="pile"><span class="mut small">Lagt væk</span><div class="under" style="max-width:180px;opacity:.75">${t.disc.map(v=>card(v)).join('')}</div></div>`;
+ const evc=t.ev?{bad:'bad',lost:'bad',win:'good',won:'good',stop:'stop',star:'stop'}[t.ev.k]||'':'';
+ const evl=t.ev&&!t.star?`<p class="ev ${evc}" aria-live="polite">${esc(t.ev.txt)}</p>`:'';
+ const h=you.hand,canPlay=t.status==='play'&&!t.star&&h.length;
+ const hand=`<div class="hand" aria-label="Dine kort">${h.length?h.map((v,i)=>i===0&&canPlay?`<button class="ncb" data-play="${v}" aria-label="Læg ${v}">${card(v,'pulse')}</button>`:`<div class="${i?'dim':''}" title="${i?'Du skal altid lægge dit laveste kort først':''}">${card(v)}</div>`).join(''):`<p class="mut">${t.status==='play'||t.status==='concentrate'?'Du har ikke flere kort. Vent på de andre.':''}</p>`}</div>`;
+ let acts='';
+ if(t.star)acts=`<div class="vote"><b>⭐ ${esc(t.star.by)} foreslår en kastestjerne.</b><span class="small">Så lægger alle deres laveste kort frem med tallet opad.</span>${t.star.mine?`<span class="mut">Du har sagt ja. Venter på ${esc(list(t.star.waiting))} …</span>`:`<div class="row"><button data-vote="1">👍 Ja, brug den</button><button class="sec" data-vote="0">👎 Nej</button></div>`}</div>`;
+ else if(t.status==='concentrate'){const me=t.mates.find(m=>m.me);acts=me&&me.ready?`<p class="mut" style="text-align:center">✋ Du er klar. Venter på ${esc(list(t.mates.filter(m=>!m.ready&&!m.me).map(m=>m.name)))} …</p>`:`<div class="acts"><button class="big" data-ready="1">✋ Jeg er klar</button></div><p class="small mut" style="text-align:center">Kig på dine kort, træk vejret og mærk efter. Spillet starter, når alle er klar.</p>`}
+ else if(t.status==='play')acts=`<div class="acts">${h.length?`<button class="big" data-play="${h[0]}">Læg ${h[0]}</button>`:''}<button class="sec" data-stop="1">✋ Stop</button>${t.stars&&h.length?`<button class="sec" data-star="1">⭐ Foreslå kastestjerne</button>`:''}</div>`;
+ else if(t.status==='levelwon'){const r={liv:'I får et ekstra liv!',stjerne:'I får en ekstra kastestjerne!','maks-liv':'I har allerede 5 liv, så I får ikke flere.','maks-stjerne':'I har allerede 3 kastestjerner, så I får ikke flere.'}[t.reward]||'';
+  acts=`<div class="big-msg"><img src="${K}niveau${Math.min(12,t.level)}.jpg" alt="Niveau ${t.level}"><h2>${t.ev&&t.ev.k==='bad'?'Videre!':`Niveau ${t.level} klaret! 🎉`}</h2>${r?`<p>${t.reward==='liv'?`<img src="${K}liv.jpg" alt="" style="width:40px;vertical-align:middle"> `:t.reward==='stjerne'?`<img src="${K}stjerne.jpg" alt="" style="width:40px;vertical-align:middle"> `:''}${r}</p>`:''}<p class="mut">Næste niveau begynder om lidt …</p></div>`}
+ else if(t.status==='won')acts=`<div class="big-msg"><img src="${K}bagside.jpg" alt=""><h2>${t.blind?'Ét sind! 🧠':'I har vundet! 🎉'}</h2><p>${t.blind?`I klarede alle ${t.max} niveauer i blind mode.`:`I klarede alle ${t.max} niveauer sammen – uden at sige et ord.`}</p>${t.blind?'<button data-retry="1">Spil igen</button>':`<p class="mut">Ny udfordring: I blind mode lægges kortene med bagsiden opad og vendes først til sidst. I starter på niveau 1 med de liv og stjerner, I har tilbage.</p><div class="row"><button data-blind="1">Prøv blind mode</button><button class="sec" data-retry="1">Spil forfra</button></div>`}</div>`;
+ else if(t.status==='idle')acts=`<p class="mut" style="text-align:center">Holdet venter på, at læreren sætter flere spillere på.</p>`;
+ else if(t.status==='lost')acts=`<div class="big-msg"><h2>Spillet er slut</h2><p>${t.blind?`I klarede ${t.blindDone} niveau${t.blindDone===1?'':'er'} i blind mode – flot!`:`I nåede til niveau ${t.level}. Godt kæmpet!`}</p><p class="mut">Hvad kan I gøre anderledes næste gang? Snak om det bagefter – ikke under spillet.</p><button data-retry="1">Prøv igen fra niveau 1</button></div>`;
+ return `<div class="grid" style="max-width:900px;margin:auto"><section class="table">${status}${mates}<div class="center">${center}</div>${evl}${acts}<div><p class="small mut" style="text-align:center;margin:0">Dine kort – kun du kan se dem</p>${hand}</div></section>${rules}${tools}</div>`}
+
+class Student{
+ constructor(root,o={}){this.root=root;this.demo=!!o.demo;this.L={};this.you=null;this.err='';this.code='';this.prefill=o.code||'';this.pre=o.name||'';
+  this.h={click:e=>this.click(e),submit:e=>this.submit(e)};for(const k in this.h)root.addEventListener(k,this.h[k]);
+  this.ann=bus.sub('themind-announce',m=>{if(this.demo&&!this.code&&m.code)this.join(m.code,this.pre)});
+  this.render();
+  if(!this.demo){try{const j=JSON.parse(sstore.get('themind-join')||'null');if(j&&j.code&&(!this.prefill||this.prefill===j.code)){this.key=j.key;this.join(j.code,j.name,true)}}catch(e){}}}
+ destroy(){for(const k in this.h)this.root.removeEventListener(k,this.h[k]);this.ann&&this.ann.off();this.ps&&this.ps.off();this.pr&&this.pr.off();clearTimeout(this.jt)}
+ async join(code,name,silent){code=String(code||'').trim().toUpperCase();name=String(name||'').trim().slice(0,20);this.err='';
+  if(!code){this.err='Skriv koden';return this.render()}if(!name){this.err='Skriv dit navn';return this.render()}
+  if(!window.crypto||!crypto.subtle){this.err='Din browser kan ikke bruges til spillet. Prøv Chrome eller Edge.';return this.render()}
+  this.busy=true;this.render();
+  if(sb&&!DEMO){const{data}=await sb.from('themind_sessions').select('id').eq('code',code).maybeSingle();if(!data){this.busy=false;if(silent)sstore.del('themind-join');else this.err=`Koden ${code} findes ikke`;return this.render()}}
+  this.code=code;this.name=name;this.key=this.key||secret();this.sent=false;if(!this.demo)sstore.set('themind-join',JSON.stringify({code,name,key:this.key}));
+  this.ps&&this.ps.off();this.pr&&this.pr.off();
+  this.pr=bus.sub(privName(code,this.key),m=>this.onPriv(m));this.ps=bus.sub(pubName(code),m=>this.onPub(m));await Promise.all([this.pr.ready,this.ps.ready]);
+  bus.send(pubName(code),{t:'hello',from:'stu',code});
+  clearTimeout(this.jt);this.jt=setTimeout(()=>{if(!this.you){this.busy=false;this.err='Læreren har ikke spillet åbent lige nu. Prøv igen om lidt.';if(silent)sstore.del('themind-join');this.leave();this.render()}},9000)}
+ leave(){this.ps&&this.ps.off();this.pr&&this.pr.off();this.ps=this.pr=null;this.code=''}
+ async onPub(m){if(m.t==='_conn'){if(m.ok&&this.code){bus.send(pubName(this.code),{t:'hello',from:'stu',code:this.code});if(this.you)bus.send(privName(this.code,this.key),{t:'hello',from:'stu'})}this.offline=!m.ok;return this.render()}
+  if(m.from!=='host'||m.code!==this.code)return;
+  if(m.t==='closed'){this.ended=true;sstore.del('themind-join');return this.render()}
+  if(m.t!=='pub')return;
+  if(!this.you&&!this.sent&&m.hostKey){this.sent=true;try{const enc=await encFor(m.hostKey,{key:this.key,name:this.name});bus.send(pubName(this.code),{t:'join',from:'stu',code:this.code,enc})}catch(e){this.sent=false;console.error(e)}}}
+ onPriv(m){if(m.from!=='host')return;
+  if(m.t==='deny'){this.err=m.msg;sstore.del('themind-join');this.leave();this.busy=false;return this.render()}
+  if(m.t==='kick'){this.kicked=true;sstore.del('themind-join');this.leave();return this.render()}
+  if(m.t==='you'){const prev=this.you&&this.you.team,t=m.team;
+   if(t&&t.ev&&(!prev||!prev.ev||prev.ev.n!==t.ev.n)&&prev&&!muted){const k=t.ev.k;(SND[k==='go'||k==='start'?'':k==='won'?'win':k]||(()=>{}))()}
+   this.you=m;this.busy=false;clearTimeout(this.jt);this.render();this.L.pileN=t?t.pileN:0}}
+ send(m){if(this.code&&this.key)bus.send(privName(this.code,this.key),{...m,from:'stu'})}
+ render(){const r=this.root;
+  const head=`<div class="hd"><a class="logo" href="/">The Mind</a><span class="role">${this.you?esc(this.you.name):'Elev'}</span><span class="sp"></span>${this.code?`<span class="hchip">Kode <b>${esc(this.code)}</b></span>`:''}${this.you&&this.you.team&&this.you.team.no?`<span class="hchip">Hold ${this.you.team.no}</span>`:''}${this.offline?'<span class="hchip">⚠️ Forbinder igen …</span>':''}</div>`;
+  let body;
+  if(this.kicked)body=`<section class="panel" style="max-width:480px;margin:auto"><h2>Du er taget ud af spillet</h2><p>Læreren har fjernet dig. Spørg din lærer, hvis det er en fejl.</p></section>`;
+  else if(this.ended)body=`<section class="panel" style="max-width:480px;margin:auto"><h2>Spillet er slut</h2><p>Læreren har lukket spillet. Tak fordi du var med!</p><p><a href="/" style="color:var(--mut)">Til forsiden</a></p></section>`;
+  else if(!this.you)body=`<form class="panel grid" style="max-width:460px;margin:auto" data-join="1"><div class="big-msg" style="padding:0"><img src="${K}bagside.jpg" alt="" style="width:100px"></div><h2>The Mind</h2><p class="mut">Skriv koden fra din lærer og dit navn.</p><label>Kode<input name="code" autocomplete="off" maxlength="6" value="${esc(this.prefill)}" style="text-transform:uppercase;font-family:Oswald;letter-spacing:.12em;font-size:24px"></label><label>Dit navn<input name="name" maxlength="20" autocomplete="off" value="${esc(this.pre)}"></label><button ${this.busy?'disabled':''}>${this.busy?'Går ind …':'Gå ind'}</button><p class="err">${esc(this.err)}</p></form>`;
+  else body=stuHTML(this.you,this.L);
+  r.innerHTML=head+`<div class="bd">${body}</div>`}
+ submit(e){e.preventDefault();const f=e.target;if(f.dataset.join){this.key=null;return this.join(f.code.value,f.name.value)}}
+ click(e){const sm=e.target.closest('summary');if(sm&&sm.parentElement.dataset.rules){this.L.rules=!sm.parentElement.open;return}
+  const b=e.target.closest('button');if(!b||(b.type==='submit'&&b.form&&b.form.dataset.join))return;const d=b.dataset;
+  if(d.say){speak('Sådan spiller man The Mind. '+RULES.join(' '));return}
+  if(d.mute){muted=!muted;store.set('themind-lyd',muted?'0':'1');return this.render()}
+  if(!this.you)return;
+  if(d.help)return this.send({t:'help',on:d.help==='1'});
+  if(d.play){b.disabled=true;return this.send({t:'play',v:+d.play})}
+  if(d.ready)return this.send({t:'ready'});
+  if(d.stop)return this.send({t:'stop'});
+  if(d.star)return this.send({t:'star'});
+  if(d.vote&&this.you.team&&this.you.team.star)return this.send({t:'vote',id:this.you.team.star.id,yes:d.vote==='1'});
+  if(d.blind)return this.send({t:'blind'});
+  if(d.retry)return this.send({t:'retry'})}
+}
+
+/* ---------- sider ---------- */
+const app=document.getElementById('app');let live=[];let ME=null;
+const isTeacherPage=()=>location.pathname.replace(/\/+$/,'').endsWith('/laerer/themind')||new URLSearchParams(location.search).has('laerer');
+function shell(inner,bind){live.forEach(c=>c.destroy());live=[];app.innerHTML=`<div class="hd"><a class="logo" href="/laerer/themind">The Mind</a><span class="role">Lærer</span><span class="sp"></span><a href="/laerer" class="hchip">Alle spil</a></div><div class="bd"><section class="panel grid" style="max-width:480px;margin:auto">${inner}</section></div>`;const o=$(app,'#out');if(o)o.onclick=async()=>{await sb.auth.signOut();loginView()};bind&&bind()}
+async function teacherGate(){if(!sb)return shell('<h2>Ingen forbindelse</h2><p>Kunne ikke forbinde til serveren. Tjek internettet, og genindlæs siden.</p>');
+ const{data:{session}}=await sb.auth.getSession();if(!session)return loginView();const user=session.user;
+ const{data:t}=await sb.from('teachers').select('*').eq('user_id',user.id).maybeSingle();
+ if(t&&t.active){ME={user,teacher:t};return teacherStart()}
+ if(!t)await sb.rpc('request_teacher',{p_name:user.user_metadata?.name||user.email});
+ shell(`<h2>Venter på godkendelse</h2><p>Din lærerkonto (${esc(user.email)}) er oprettet. En administrator skal godkende dig, før du kan oprette spil.</p><div class="row"><button id="again">Tjek igen</button><button class="sec" id="out">Log ud</button></div>`,()=>{$(app,'#again').onclick=teacherGate})}
+function loginView(mode='in'){const up=mode==='up';
+ shell(`<h2>${up?'Opret lærerkonto':'Lærer-login'}</h2><p class="mut">Samme login som til de andre spil.</p>${up?'<label>Dit navn<input id="ln" autocomplete="name"></label>':''}<label>E-mail<input id="le" type="email" autocomplete="username"></label><label>Adgangskode<input id="lp" type="password" autocomplete="${up?'new-password':'current-password'}"></label><p class="err" id="lerr" aria-live="polite"></p><button id="go">${up?'Opret konto':'Log ind'}</button><p class="mut">${up?'Har du allerede en konto?':'Ny lærer?'} <button class="sec sm" id="sw" type="button">${up?'Log ind':'Opret konto'}</button></p>`,()=>{
+  $(app,'#sw').onclick=()=>loginView(up?'in':'up');
+  const go=async()=>{const email=$(app,'#le').value.trim(),password=$(app,'#lp').value,er=$(app,'#lerr');if(!email||!password){er.textContent='Udfyld e-mail og adgangskode';return}
+   $(app,'#go').disabled=true;er.textContent='';const res=up?await sb.auth.signUp({email,password,options:{data:{name:$(app,'#ln').value.trim()},emailRedirectTo:location.origin+'/laerer/themind'}}):await sb.auth.signInWithPassword({email,password});$(app,'#go').disabled=false;
+   if(res.error){const m=res.error.message;er.textContent=/Invalid login/i.test(m)?'Forkert e-mail eller adgangskode':/not confirmed/i.test(m)?'Bekræft din e-mail først (tjek din indbakke)':/at least/i.test(m)?'Adgangskoden skal være mindst 6 tegn':m;return}
+   if(up&&!res.data.session){shell(`<h2>Tjek din e-mail</h2><p>Vi har sendt et link til ${esc(email)}. Klik på det, og log så ind.</p><button id="b2">Til login</button>`,()=>{$(app,'#b2').onclick=()=>loginView()});return}
+   teacherGate()};
+  $(app,'#go').onclick=go;$(app,'#lp').onkeydown=e=>{if(e.key==='Enter')go()}})}
+async function teacherStart(){let act=null;try{act=JSON.parse(store.get('themind-aktiv')||'null')}catch(e){}
+ if(act&&act.id){const{data}=await sb.from('themind_state').select('data,updated_at').eq('session_id',act.id).maybeSingle();
+  if(data&&data.data&&data.data.s&&data.data.s.code&&data.data.s.phase!=='end'&&Date.now()-new Date(data.updated_at).getTime()<12*3600e3){
+   return shell(`<h2>Fortsæt spillet?</h2><p>Du har et spil i gang med koden <b>${esc(act.code)}</b> (${data.data.s.players.length} spillere).</p><div class="row"><button id="cont">Fortsæt spillet</button><button class="sec" id="fresh">Start et nyt spil</button></div><p class="mut small">Logget ind som ${esc(ME.user.email)} · <button class="sec sm" id="out">Log ud</button></p>`,()=>{
+    $(app,'#cont').onclick=()=>{const h=mountHost(true);h.restore(data.data,act.id)};$(app,'#fresh').onclick=()=>{store.set('themind-aktiv','');mountHost()}})}}
+ mountHost()}
+function mountHost(restoring){live.forEach(c=>c.destroy());live=[];app.innerHTML='<div></div>';const h=new Host(app.firstChild);live.push(h);if(!restoring)h.create();else h.render();return h}
+function route(){live.forEach(c=>c.destroy());live=[];const q=new URLSearchParams(location.search);
+ if(DEMO){app.innerHTML=`<div class="demo"><div class="pane"><span class="pl">Lærer</span><div></div></div><div class="pane"><span class="pl">Elev 1</span><div></div></div><div class="pane"><span class="pl">Elev 2</span><div></div></div></div>`;
+  const c=app.querySelectorAll('.pane>div');const s1=new Student(c[1],{demo:true,name:'Ida'}),s2=new Student(c[2],{demo:true,name:'Malik'});const h=new Host(c[0]);live.push(h,s1,s2);window.__themind={S:()=>S,host:h,s1,s2};h.create();return}
+ if(isTeacherPage()){teacherGate();return}
+ app.innerHTML='<div></div>';live.push(new Student(app.firstChild,{code:(q.get('kode')||'').trim().toUpperCase()}))}
+route();
+}
+</script>
+</body>
+</html>
